@@ -255,7 +255,7 @@
         </v-card>
 
         <!-- ─────────────────────────────────────────────
-             Recent activity
+             Recent activity (client-side paginated)
         ───────────────────────────────────────────── -->
         <v-card variant="flat" class="table-card mb-4">
           <v-card-title class="d-flex align-center">
@@ -274,9 +274,12 @@
           </v-card-title>
           <v-divider />
           <v-data-table
+            v-model:page="itemsPage"
+            v-model:items-per-page="itemsPerPage"
             :headers="itemHeaders"
             :items="recentItems"
             :loading="loadingItems"
+            :items-per-page-options="[10, 20, 50, 100]"
             item-value="txid"
             class="modern-table"
           >
@@ -440,6 +443,10 @@ const scanResult = ref(null)
 
 const snackbar = ref({ show: false, message: '', color: 'success' })
 
+/* ─────────────── Table pagination (client-side) ─────────────── */
+const itemsPage = ref(1)
+const itemsPerPage = ref(10)
+
 /* ─────────────── Table headers ─────────────── */
 const itemHeaders = [
   { title: 'TxID', key: 'txid', sortable: false },
@@ -575,8 +582,10 @@ async function loadStatus() {
 async function loadRecentItems() {
   loadingItems.value = true
   try {
+    // Fetch a larger batch so client-side pagination has data to work with.
+    // (MultiChain's `items` endpoint uses `count`, not page/limit.)
     const { data } = await api.get('/blockchain/items', {
-      params: { count: 20, verbose: true },
+      params: { count: 100, verbose: true },
     })
 
     const list = Array.isArray(data)
@@ -604,6 +613,9 @@ async function loadRecentItems() {
         }
       })
       .filter(Boolean)
+
+    // Reset to first page whenever the data set is refreshed
+    itemsPage.value = 1
   } catch {
     showSnackbar('Failed to load recent items', 'error')
     recentItems.value = []
@@ -658,11 +670,6 @@ function verifyByTxid(txid) {
 /* ─────────────── Scan ─────────────── */
 /**
  * Scan recent anchors and verify each one against the backend.
- *
- * Previously this function only checked the *shape* of `payload_hash` — it
- * never compared against the recomputed hash, so it couldn't detect tampered
- * records. Now it calls the verify endpoint per item (bounded by the fetched
- * page size) and reports real mismatches.
  */
 async function scanRecentActivity() {
   scanning.value = true

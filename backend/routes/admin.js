@@ -589,17 +589,17 @@ router.get('/reports/testing', async (req, res) => {
     const [txOptions, staffOptions] = await Promise.all([
       txIds.length
         ? db.TransactionType.findAll({
-            where: { id: txIds },
-            attributes: ['id', 'name'],
-            order: [['name', 'ASC']],
-          })
+          where: { id: txIds },
+          attributes: ['id', 'name'],
+          order: [['name', 'ASC']],
+        })
         : Promise.resolve([]),
       staffIds.length
         ? db.User.findAll({
-            where: { id: staffIds },
-            attributes: ['id', 'username'],
-            order: [['username', 'ASC']],
-          })
+          where: { id: staffIds },
+          attributes: ['id', 'username'],
+          order: [['username', 'ASC']],
+        })
         : Promise.resolve([]),
     ]);
 
@@ -764,10 +764,10 @@ router.put('/users/:id', async (req, res) => {
           .status(400)
           .json({ error: 'You cannot deactivate your own account' });
       }
-      if (role && role !== 'admin') {
+      if (role !== undefined && role !== user.role) {
         return res
           .status(400)
-          .json({ error: 'You cannot change your own admin role' });
+          .json({ error: 'You cannot change your own role' });
       }
     }
 
@@ -857,6 +857,38 @@ router.post('/users/:id/deactivate', async (req, res) => {
     res.json({ message: 'User deactivated successfully' });
   } catch (error) {
     console.error('Deactivate user error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/users/:id/activate', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const user = await db.User.findByPk(id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (user.is_active) {
+      return res.status(400).json({ error: 'User is already activated' });
+    }
+
+    const oldData = { is_active: user.is_active };
+    user.is_active = true;
+    await user.save();
+
+    await db.AuditLog.create({
+      user_id: req.user.id,
+      action: 'UPDATE',
+      entity_type: 'User',
+      entity_id: String(user.id),
+      old_data: oldData,
+      new_data: { is_active: true },
+      ip_address: req.ip,
+      user_agent: req.get('User-Agent'),
+    });
+
+    res.json({ message: 'User activated successfully' });
+  } catch (error) {
+    console.error('Activate user error:', error);
     res.status(500).json({ error: error.message });
   }
 });

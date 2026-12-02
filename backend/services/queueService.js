@@ -371,7 +371,7 @@ class QueueService {
 
       if (nextEntry.Appointment) {
         await db.Appointment.update(
-          { status: 'in-progress' },
+          { status: 'queued' },
           { where: { id: nextEntry.Appointment.id }, transaction }
         );
       }

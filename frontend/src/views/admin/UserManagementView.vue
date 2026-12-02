@@ -153,7 +153,6 @@
             :search="search"
             :items-per-page-options="itemsPerPageOptions"
             class="modern-table"
-            hide-default-footer
           >
             <template #item.role="{ item }">
               <v-chip
@@ -173,13 +172,24 @@
             </template>
 
             <template #item.is_active="{ item }">
-              <v-chip
-                :color="item.is_active ? 'success' : 'error'"
-                size="small"
-                variant="flat"
-              >
-                {{ item.is_active ? 'Active' : 'Inactive' }}
-              </v-chip>
+              <div class="d-flex align-center justify-center ga-2">
+                <v-chip
+                  :color="item.is_active ? 'success' : 'error'"
+                  size="small"
+                  variant="flat"
+                >
+                  {{ item.is_active ? 'Active' : 'Inactive' }}
+                </v-chip>
+                <v-chip
+                  v-if="isSelf(item)"
+                  size="small"
+                  variant="tonal"
+                  color="primary"
+                  prepend-icon="mdi-account-circle-outline"
+                >
+                  You
+                </v-chip>
+              </div>
             </template>
 
             <template #item.last_login="{ item }">
@@ -204,18 +214,20 @@
                 </v-tooltip>
 
                 <v-tooltip
-                  :text="item.is_active ? 'Deactivate' : 'Activate'"
+                  :text="deactivateTooltip(item)"
                   location="top"
                 >
                   <template #activator="{ props }">
-                    <v-btn
-                      v-bind="props"
-                      :icon="item.is_active ? 'mdi-account-off-outline' : 'mdi-account-check-outline'"
-                      size="small"
-                      variant="text"
-                      :color="item.is_active ? 'error' : 'success'"
-                      @click="confirmToggle(item)"
-                    />
+                    <span v-bind="props">
+                      <v-btn
+                        :icon="item.is_active ? 'mdi-account-off-outline' : 'mdi-account-check-outline'"
+                        size="small"
+                        variant="text"
+                        :color="item.is_active ? 'error' : 'success'"
+                        :disabled="isSelf(item) || loading"
+                        @click="confirmToggle(item)"
+                      />
+                    </span>
                   </template>
                 </v-tooltip>
               </div>
@@ -251,55 +263,10 @@
                 </v-btn>
               </div>
             </template>
+
+            <!-- NOTE: #bottom slot intentionally omitted so Vuetify renders
+                 its native pagination footer. -->
           </v-data-table>
-
-          <!-- ─── Pagination footer ─── -->
-          <div class="table-footer">
-            <span class="text-caption text-medium-emphasis">
-              Showing
-              <strong>{{ rangeStart }}–{{ rangeEnd }}</strong>
-              of <strong>{{ filteredUsers.length }}</strong> users
-              <span v-if="filteredUsers.length !== users.length">
-                (filtered from {{ users.length }})
-              </span>
-            </span>
-
-            <v-spacer />
-
-            <div class="d-flex align-center ga-3 flex-wrap justify-end">
-              <v-select
-                v-model="itemsPerPage"
-                :items="itemsPerPageOptions"
-                density="compact"
-                variant="outlined"
-                hide-details
-                class="page-size-select"
-                label="Rows"
-              />
-
-              <div class="d-flex align-center ga-1">
-                <v-btn
-                  icon="mdi-chevron-left"
-                  size="small"
-                  variant="text"
-                  :disabled="page <= 1 || loading"
-                  aria-label="Previous page"
-                  @click="prevPage"
-                />
-                <span class="text-body-2 px-2">
-                  Page <strong>{{ page }}</strong> of <strong>{{ pageCount }}</strong>
-                </span>
-                <v-btn
-                  icon="mdi-chevron-right"
-                  size="small"
-                  variant="text"
-                  :disabled="page >= pageCount || loading"
-                  aria-label="Next page"
-                  @click="nextPage"
-                />
-              </div>
-            </div>
-          </div>
         </v-card>
       </v-col>
     </v-row>
@@ -321,6 +288,16 @@
         </v-card-title>
         <v-divider />
         <v-card-text class="pt-4">
+          <v-alert
+            v-if="isSelfEditing"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+          >
+            You are editing your own account. Your role cannot be changed and you cannot deactivate yourself.
+          </v-alert>
+
           <v-form ref="formRef" v-model="valid" lazy-validation>
             <v-text-field
               v-model="formData.username"
@@ -365,6 +342,9 @@
               variant="outlined"
               density="comfortable"
               prepend-inner-icon="mdi-shield-account-outline"
+              :disabled="isSelfEditing"
+              :persistent-hint="isSelfEditing"
+              :hint="isSelfEditing ? 'You cannot change your own role' : undefined"
               required
               @update:model-value="onRoleChange"
             />
@@ -470,6 +450,9 @@
 <script setup>
 import { ref, reactive, computed, onMounted, nextTick, watch } from 'vue'
 import api from '@/plugins/axios'
+import { useAuthStore } from '@/stores/authStore'
+
+const authStore = useAuthStore()
 
 /* ─────────────── State ─────────────── */
 const loading = ref(false)
@@ -486,13 +469,8 @@ const formRef = ref(null)
 /* ─────────────── Pagination ─────────────── */
 const page = ref(1)
 const itemsPerPage = ref(10)
-const itemsPerPageOptions = [
-  { title: '5', value: 5 },
-  { title: '10', value: 10 },
-  { title: '25', value: 25 },
-  { title: '50', value: 50 },
-  { title: 'All', value: -1 },
-]
+// Native Vuetify footer expects plain numbers, not {title, value} objects
+const itemsPerPageOptions = [5, 10, 25, 50, -1]
 
 const formData = ref(emptyForm())
 
@@ -532,10 +510,31 @@ const headers = [
   { title: 'Email', key: 'email', sortable: true },
   { title: 'Role', key: 'role', sortable: true, align: 'center', width: '130px' },
   { title: 'Office', key: 'office', sortable: true, align: 'center', width: '120px' },
-  { title: 'Status', key: 'is_active', sortable: true, align: 'center', width: '120px' },
+  { title: 'Status', key: 'is_active', sortable: true, align: 'center', width: '160px' },
   { title: 'Last Login', key: 'last_login', sortable: true, width: '180px' },
   { title: 'Actions', key: 'actions', sortable: false, align: 'center', width: '120px' },
 ]
+
+/* ─────────────── Identity helpers ─────────────── */
+const currentUserId = computed(() => authStore.user?.id ?? null)
+
+function isSelf(user) {
+  if (!user || currentUserId.value == null) return false
+  return user.id === currentUserId.value
+}
+
+const isSelfEditing = computed(
+  () => isEditing.value && formData.value.id != null && formData.value.id === currentUserId.value
+)
+
+function deactivateTooltip(item) {
+  if (isSelf(item)) {
+    return item.is_active
+      ? 'You cannot deactivate your own account'
+      : 'You cannot activate your own account'
+  }
+  return item.is_active ? 'Deactivate' : 'Activate'
+}
 
 /* ─────────────── Computed ─────────────── */
 const dialogTitle = computed(() => (isEditing.value ? 'Edit User' : 'Create User'))
@@ -562,39 +561,10 @@ const filteredUsers = computed(() => {
   return filtered
 })
 
-/* ─────────────── Pagination computed ─────────────── */
-const pageCount = computed(() => {
-  if (itemsPerPage.value === -1) return 1
-  return Math.max(1, Math.ceil(filteredUsers.value.length / itemsPerPage.value))
-})
-
-const rangeStart = computed(() => {
-  if (filteredUsers.value.length === 0) return 0
-  if (itemsPerPage.value === -1) return 1
-  return (page.value - 1) * itemsPerPage.value + 1
-})
-
-const rangeEnd = computed(() => {
-  if (itemsPerPage.value === -1) return filteredUsers.value.length
-  return Math.min(page.value * itemsPerPage.value, filteredUsers.value.length)
-})
-
-/* ─────────────── Pagination methods ─────────────── */
-function prevPage() {
-  if (page.value > 1) page.value--
-}
-
-function nextPage() {
-  if (page.value < pageCount.value) page.value++
-}
-
-// Reset to page 1 whenever filters change, and clamp when data shrinks
+/* ─────────────── Pagination resets ─────────────── */
+// Reset to page 1 whenever filters change
 watch([search, filterRole, filterStatus], () => {
   page.value = 1
-})
-
-watch(pageCount, (count) => {
-  if (page.value > count) page.value = count
 })
 
 /* ─────────────── Formatting ─────────────── */
@@ -667,6 +637,12 @@ async function saveUser() {
       delete payload.id
       // Don't send an empty password on edit (backend may hash it)
       if (!payload.password) delete payload.password
+
+      // Never allow self role change (defense in depth — UI already disables it)
+      if (isSelfEditing.value) {
+        delete payload.role
+      }
+
       await api.put(`/admin/users/${formData.value.id}`, payload)
       showSnackbar('User updated successfully', 'success')
     } else {
@@ -685,6 +661,8 @@ async function saveUser() {
 
 /* ─────────────── Activate / Deactivate ─────────────── */
 function confirmToggle(user) {
+  // Defense in depth — UI already disables this button
+  if (isSelf(user)) return
   confirmDialog.user = user
   confirmDialog.loading = false
   confirmDialog.show = true
@@ -693,6 +671,12 @@ function confirmToggle(user) {
 async function doToggleStatus() {
   const user = confirmDialog.user
   if (!user) return
+  // Defense in depth — never deactivate self
+  if (isSelf(user)) {
+    confirmDialog.show = false
+    showSnackbar('You cannot deactivate your own account', 'error')
+    return
+  }
 
   confirmDialog.loading = true
   const action = user.is_active ? 'deactivate' : 'activate'
@@ -770,19 +754,10 @@ onMounted(loadUsers)
   padding-bottom: 12px !important;
 }
 
-/* ─── Table footer ─── */
-.table-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 12px 20px;
+/* ─── Native footer styling ─── */
+.modern-table :deep(.v-data-table-footer) {
   border-top: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.page-size-select {
-  max-width: 96px;
+  padding: 8px 16px;
 }
 
 /* ─── Empty state ─── */

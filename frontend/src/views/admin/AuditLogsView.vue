@@ -272,14 +272,9 @@
               </div>
             </template>
 
-            <template #bottom>
-              <div class="table-footer">
-                <span class="text-caption text-medium-emphasis">
-                  Showing <strong>{{ auditLogs.length }}</strong>
-                  of <strong>{{ pagination.total }}</strong> logs
-                </span>
-              </div>
-            </template>
+            <!-- NOTE: #bottom slot intentionally omitted so Vuetify renders
+                 its native pagination footer (page numbers, rows-per-page,
+                 first/prev/next/last). -->
           </v-data-table-server>
         </v-card>
       </v-col>
@@ -407,6 +402,10 @@ const pagination = reactive({
 
 const snackbar = ref({ show: false, message: '', color: 'success' })
 
+// Guard so v-data-table-server's initial `update:options` doesn't double-fire
+// the same request that `onMounted` already triggers.
+let initialized = false
+
 /* ─────────────── Options dictionaries ─────────────── */
 const actions = [
   'CREATE', 'UPDATE', 'DELETE',
@@ -523,6 +522,11 @@ async function loadLogs() {
     pagination.total = data.total ?? 0
     pagination.totalPages = data.totalPages ?? 0
     pagination.page = data.page ?? 1
+
+    // Keep the table's page in sync if the server clamped it
+    if (options.page !== pagination.page) {
+      options.page = pagination.page
+    }
   } catch (error) {
     const message =
       error?.response?.data?.error ||
@@ -541,21 +545,20 @@ function refreshLogs() {
 
 /* ─────────────── Table options (server pagination/sort) ─────────────── */
 function onUpdateOptions(newOptions) {
-  const prevPage = options.page
-  const prevSize = options.itemsPerPage
-  const prevSort = JSON.stringify(options.sortBy)
+  const changed =
+    newOptions.page !== options.page ||
+    newOptions.itemsPerPage !== options.itemsPerPage ||
+    JSON.stringify(newOptions.sortBy) !== JSON.stringify(options.sortBy)
 
   options.page = newOptions.page
   options.itemsPerPage = newOptions.itemsPerPage
   options.sortBy = newOptions.sortBy
 
-  if (
-    newOptions.page !== prevPage ||
-    newOptions.itemsPerPage !== prevSize ||
-    JSON.stringify(newOptions.sortBy) !== prevSort
-  ) {
+  // Skip the mount-time emit — `onMounted` already loads the first page.
+  if (changed && initialized) {
     loadLogs()
   }
+  initialized = true
 }
 
 /* ─────────────── Filters ─────────────── */
@@ -662,13 +665,10 @@ onBeforeUnmount(() => {
   padding-bottom: 12px !important;
 }
 
-/* ─── Table footer ─── */
-.table-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 12px 20px;
+/* ─── Native footer styling (Vuetify's default pagination footer) ─── */
+.modern-table :deep(.v-data-table-footer) {
   border-top: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 8px 16px;
 }
 
 /* ─── Empty state ─── */
