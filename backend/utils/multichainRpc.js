@@ -1,3 +1,4 @@
+// backend/utils/multichainRpc.js
 const crypto = require('crypto');
 const blockchainConfig = require('../config/blockchain');
 const logger = require('./logger');

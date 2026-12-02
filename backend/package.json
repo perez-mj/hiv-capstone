@@ -15,7 +15,6 @@
     "mc:doctor": "node scripts/multichain.js doctor",
     "mc:cli": "node scripts/multichain.js cli",
     "dev:init": "node scripts/initDb.js",
-    "dev:seed": "node scripts/seedDev.js",
     "db:drop": "node scripts/dropDb.js",
     "db:status": " node scripts/dbStatus.js",
     "migrate": "sequelize-cli db:migrate",
@@ -24,6 +23,7 @@
     "migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "migrate:prod": "sequelize-cli db:migrate --env production",
     "seed:prod": "sequelize-cli db:seed --seed 20260101000001-prod-essentials.js --env production",
+    "seed:dev": "node scripts/seedDev.js",
     "seed:locations": "node scripts/import-psgc.js"
   },
   "dependencies": {

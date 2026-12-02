@@ -154,7 +154,7 @@
               </v-row>
             </v-col>
 
-            <!-- ────── Follow-up scheduling checkbox ────── -->
+            <!-- Follow-up scheduling checkbox -->
             <v-col v-if="fromQueue" cols="12">
               <v-divider class="my-2" />
               <v-checkbox
@@ -196,7 +196,7 @@
       </div>
     </v-card>
 
-    <!-- Follow-up scheduler (opens only if checkbox was ticked) -->
+    <!-- Follow-up scheduler -->
     <QuickScheduleDialog
       v-model="scheduleDialog"
       :patient="patient"
@@ -230,7 +230,6 @@ const queueStore = useQueueStore();
 
 const patientId = ref(route.params.patientId ? Number(route.params.patientId) : null);
 
-// Queue context — set when arriving from the queue's "Start Encounter" button
 const queueEntryId = ref(route.query.queue_entry_id ? Number(route.query.queue_entry_id) : null);
 const prefillTransactionTypeId = ref(
   route.query.transaction_type_id ? Number(route.query.transaction_type_id) : null
@@ -292,6 +291,43 @@ function defaultDateTimeLocal() {
   const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/* ─────────────────────────────────────────────
+ * Schema-driven form.data initialization.
+ * Every schema field gets a typed empty value before DynamicField
+ * mounts, so v-number-input starts from `null` (controlled) rather
+ * than `undefined` (uncontrolled). Combined with `precision: null`
+ * in DynamicField, this is what stops the value reverting on blur.
+ * Keys are cleared in place to keep `form.data` identity stable.
+ * ───────────────────────────────────────────── */
+function initializeFormData(fields) {
+  Object.keys(form.data).forEach(k => delete form.data[k]);
+  for (const f of fields) {
+    if (!f?.key) continue;
+    switch (f.type) {
+      case 'number':
+        form.data[f.key] = null;
+        break;
+      case 'multiselect':
+        form.data[f.key] = [];
+        break;
+      case 'boolean':
+        form.data[f.key] = false;
+        break;
+      default:
+        form.data[f.key] = '';
+    }
+  }
+}
+
+watch(
+  () => form.transaction_type_id,
+  () => {
+    initializeFormData(currentChecklistFields.value);
+    formRef.value?.resetValidation();
+  },
+  { immediate: true }
+);
 
 function onScheduled(appointment) {
   notify(
@@ -370,18 +406,13 @@ function resetForm() {
     form.transaction_type_id = transactionTypes.value.length === 1 ? transactionTypes.value[0].id : null;
   }
   form.occurred_at = defaultDateTimeLocal();
-  form.data = {};
   form.scheduleFollowUp = false;
+
+  // Clear keys in place (stable identity) and reinitialize typed defaults.
+  initializeFormData(currentChecklistFields.value);
+
   formRef.value?.resetValidation();
 }
-
-watch(
-  () => form.transaction_type_id,
-  () => {
-    form.data = {};
-    formRef.value?.resetValidation();
-  }
-);
 
 async function submit() {
   if (!formRef.value) return;

@@ -47,7 +47,6 @@ router.get('/dashboard/stats', async (req, res) => {
     });
 
     /* ============ PULL ALL PATIENTS (encrypted fields) ============ */
-    // Patient PII columns are encrypted TEXT; we must aggregate in JS.
     const allPatients = await db.Patient.findAll({
       attributes: [
         'id',
@@ -71,35 +70,19 @@ router.get('/dashboard/stats', async (req, res) => {
       return age >= 0 && age < 130 ? age : null;
     };
 
-    /* ---------- AGE DISTRIBUTION ---------- */
+    /* ---------- BUCKETS ---------- */
     const ageBuckets = {
-      '0-5': 0,
-      '6-12': 0,
-      '13-17': 0,
-      '18-24': 0,
-      '25-34': 0,
-      '35-44': 0,
-      '45-54': 0,
-      '55-64': 0,
-      '65+': 0,
-      Unknown: 0,
+      '0-5': 0, '6-12': 0, '13-17': 0, '18-24': 0, '25-34': 0,
+      '35-44': 0, '45-54': 0, '55-64': 0, '65+': 0, Unknown: 0,
     };
-
-    /* ---------- GENDER DISTRIBUTION ---------- */
     const genderBuckets = { Male: 0, Female: 0, Other: 0, Unknown: 0 };
-
-    /* ---------- PURPOSE DISTRIBUTION ---------- */
     const purposeBuckets = {};
-
-    /* ---------- STATUS (kept internally for KPI derivation) ---------- */
     const statusBuckets = { testing: 0, treatment: 0, indeterminate: 0, other: 0 };
 
-    /* ---------- PEDIATRIC ADOLESCENT BUCKET (13-24) ---------- */
     let youthCount = 0;
     let adultCount = 0;
     let pediatricCount = 0;
 
-    /* ---------- ENROLLMENT TREND (last 6 months) ---------- */
     const enrollTrend = {};
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
@@ -107,16 +90,10 @@ router.get('/dashboard/stats', async (req, res) => {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       enrollTrend[key] = 0;
     }
-
-    /* ---------- TREATMENT TRANSITIONS TREND (last 6 months) ---------- */
     const transitionTrend = {};
     Object.keys(enrollTrend).forEach((k) => (transitionTrend[k] = 0));
 
-    /* ---------- NEWLY ENROLLED (30d) ---------- */
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
     for (const p of allPatients) {
-      // Age
       const age = calcAge(p.birth_date);
       if (age === null) ageBuckets.Unknown++;
       else if (age <= 5) ageBuckets['0-5']++;
@@ -135,28 +112,24 @@ router.get('/dashboard/stats', async (req, res) => {
         else adultCount++;
       }
 
-      // Gender
       const g = (p.gender || '').toLowerCase();
       if (g === 'male') genderBuckets.Male++;
       else if (g === 'female') genderBuckets.Female++;
       else if (g) genderBuckets.Other++;
       else genderBuckets.Unknown++;
 
-      // Purpose (free-text, encrypted) — group by trimmed lowercase
       const purposeKey = (p.purpose || 'Unspecified').trim() || 'Unspecified';
       const normalizedPurpose =
         purposeKey.length > 40 ? purposeKey.slice(0, 40) + '…' : purposeKey;
       purposeBuckets[normalizedPurpose] =
         (purposeBuckets[normalizedPurpose] || 0) + 1;
 
-      // Status
       const st = (p.status || '').toLowerCase();
       if (st === 'testing') statusBuckets.testing++;
       else if (st === 'treatment') statusBuckets.treatment++;
       else if (st === 'indeterminate') statusBuckets.indeterminate++;
       else statusBuckets.other++;
 
-      // Enrollment trend
       if (p.enrollment_date) {
         const ed = new Date(p.enrollment_date);
         if (!isNaN(ed.getTime())) {
@@ -164,8 +137,6 @@ router.get('/dashboard/stats', async (req, res) => {
           if (key in enrollTrend) enrollTrend[key]++;
         }
       }
-
-      // Transition trend
       if (p.treatment_transition_date) {
         const td = new Date(p.treatment_transition_date);
         if (!isNaN(td.getTime())) {
@@ -175,26 +146,16 @@ router.get('/dashboard/stats', async (req, res) => {
       }
     }
 
-    const ageDistribution = Object.entries(ageBuckets).map(([range, count]) => ({
-      range,
-      count,
-    }));
-
-    const genderDistribution = Object.entries(genderBuckets).map(
-      ([gender, count]) => ({ gender, count })
-    );
-
-    // Sort purposes by count desc, cap at 8 slices for readability
+    const ageDistribution = Object.entries(ageBuckets).map(([range, count]) => ({ range, count }));
+    const genderDistribution = Object.entries(genderBuckets).map(([gender, count]) => ({ gender, count }));
     const purposeDistribution = Object.entries(purposeBuckets)
       .map(([purpose, count]) => ({ purpose, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
-
-    const patientsByStatus = Object.entries(statusBuckets).map(
-      ([status, count]) => ({ status, count })
-    );
+    const patientsByStatus = Object.entries(statusBuckets).map(([status, count]) => ({ status, count }));
 
     /* ============ NEWLY ENROLLED (30d) ============ */
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const newlyEnrolled30d = await db.Patient.count({
       where: { enrollment_date: { [Op.gte]: thirtyDaysAgo } },
     });
@@ -209,7 +170,6 @@ router.get('/dashboard/stats', async (req, res) => {
       where: { appointment_date: { [Op.gte]: since } },
       raw: true,
     });
-
     const apptTrendMap = {};
     for (let i = 0; i < 14; i++) {
       const d = new Date(since);
@@ -223,18 +183,11 @@ router.get('/dashboard/stats', async (req, res) => {
           : a.appointment_date.toISOString().split('T')[0];
       if (key in apptTrendMap) apptTrendMap[key]++;
     }
-    const appointmentTrend = Object.entries(apptTrendMap).map(([date, count]) => ({
-      date,
-      count,
-    }));
+    const appointmentTrend = Object.entries(apptTrendMap).map(([date, count]) => ({ date, count }));
 
-    /* ============ NO-SHOW RATE (last 30d) ============ */
+    /* ============ RATES (last 30d) ============ */
     const last30Appts = await db.Appointment.findAll({
-      where: {
-        appointment_date: {
-          [Op.gte]: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
-        },
-      },
+      where: { appointment_date: { [Op.gte]: thirtyDaysAgo } },
       attributes: ['status'],
       raw: true,
     });
@@ -242,7 +195,6 @@ router.get('/dashboard/stats', async (req, res) => {
     const noShow30 = last30Appts.filter((a) => a.status === 'no-show').length;
     const cancelled30 = last30Appts.filter((a) => a.status === 'cancelled').length;
     const completed30 = last30Appts.filter((a) => a.status === 'completed').length;
-
     const noShowRate30d = Math.round((noShow30 / total30) * 1000) / 10;
     const cancellationRate30d = Math.round((cancelled30 / total30) * 1000) / 10;
     const completionRate30d = Math.round((completed30 / total30) * 1000) / 10;
@@ -251,34 +203,20 @@ router.get('/dashboard/stats', async (req, res) => {
     const todayStr = new Date().toISOString().split('T')[0];
     const todaysQueues = await db.Queue.findAll({
       where: { date: todayStr },
-      attributes: [
-        'office',
-        'completed_count',
-        'skipped_count',
-        'noshow_count',
-        'current_number',
-      ],
+      attributes: ['office', 'completed_count', 'skipped_count', 'noshow_count', 'current_number'],
       raw: true,
     });
-
-    // Live queue: count of entries still waiting/in-progress today
     const todaysEntries = await db.QueueEntry.findAll({
       where: { status: ['waiting', 'in-progress'] },
-      include: [
-        {
-          model: db.Queue,
-          as: 'Queue',
-          where: { date: todayStr },
-          attributes: [],
-          required: true,
-        },
-      ],
+      include: [{
+        model: db.Queue, as: 'Queue', where: { date: todayStr },
+        attributes: [], required: true,
+      }],
       attributes: ['status'],
       raw: true,
     });
     const waitingNow = todaysEntries.filter((e) => e.status === 'waiting').length;
     const inProgressNow = todaysEntries.filter((e) => e.status === 'in-progress').length;
-
     const queueToday = {
       waiting: waitingNow,
       in_progress: inProgressNow,
@@ -287,52 +225,150 @@ router.get('/dashboard/stats', async (req, res) => {
       no_show: todaysQueues.reduce((s, q) => s + (q.noshow_count || 0), 0),
     };
 
-    /* ============ ENCOUNTERS THIS MONTH ============ */
+    /* ============ CLINICAL ACTIVITY ============ */
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const encountersThisMonth = await db.Encounter.count({
-      where: {
-        occurred_at: { [Op.gte]: monthStart },
-        voided_at: null,
-      },
+      where: { occurred_at: { [Op.gte]: monthStart }, voided_at: null },
     });
-
-    /* ============ PATIENTS RECENTLY ACTIVE (visited in last 90d) ============ */
     const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
     const recentlyActivePatients = await db.Encounter.count({
-      distinct: true,
-      col: 'patient_id',
-      where: {
-        occurred_at: { [Op.gte]: ninetyDaysAgo },
-        voided_at: null,
-      },
+      distinct: true, col: 'patient_id',
+      where: { occurred_at: { [Op.gte]: ninetyDaysAgo }, voided_at: null },
     });
-
-    /* ============ RETENTION: patients with a visit in last 180d ============ */
     const oneEightyAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
     const retainedPatients = await db.Encounter.count({
-      distinct: true,
-      col: 'patient_id',
-      where: {
-        occurred_at: { [Op.gte]: oneEightyAgo },
-        voided_at: null,
-      },
+      distinct: true, col: 'patient_id',
+      where: { occurred_at: { [Op.gte]: oneEightyAgo }, voided_at: null },
+    });
+    const retentionRate =
+      totalPatients > 0 ? Math.round((retainedPatients / totalPatients) * 1000) / 10 : 0;
+
+    /* ============================================================ */
+    /* HIV TESTING OUTCOMES, CASCADE, TREND                         */
+    /* Outcomes live in encounters.data (JSON) → aggregate in JS.   */
+    /* ============================================================ */
+    const testingEncounters = await db.Encounter.findAll({
+      where: { office: 'testing', voided_at: null },
+      attributes: ['id', 'patient_id', 'data', 'occurred_at', 'transaction_type_id'],
+      include: [{
+        model: db.TransactionType,
+        as: 'TransactionType',
+        attributes: ['id', 'name'],
+        required: false,
+      }],
+      order: [['occurred_at', 'DESC']],
+      raw: false, // need model getters to run
     });
 
-    const retentionRate =
-      totalPatients > 0
-        ? Math.round((retainedPatients / totalPatients) * 1000) / 10
-        : 0;
+    // Only keep encounters that actually carry a `result` value.
+    // (i.e. "Testing Result" type encounters; plain "Testing" screens don't.)
+    const resultEncounters = testingEncounters.filter((e) => {
+      const d = e.data || {};
+      return d.result !== undefined && d.result !== null && d.result !== '';
+    });
+
+    const outcomeBuckets = {
+      'Non-reactive': 0,
+      Reactive: 0,
+      Inconclusive: 0,
+      Unknown: 0,
+    };
+
+    // Track latest result per patient so we can build the cascade.
+    const latestByPatient = new Map();
+    for (const e of resultEncounters) {
+      const d = e.data || {};
+      const raw = String(d.result || '').toLowerCase().trim();
+      let label = 'Unknown';
+      if (raw === 'non-reactive' || raw === 'nonreactive') label = 'Non-reactive';
+      else if (raw === 'reactive') label = 'Reactive';
+      else if (raw === 'inconclusive' || raw === 'indeterminate') label = 'Inconclusive';
+      outcomeBuckets[label]++;
+
+      // Keep newest per patient (list is DESC ordered, so first wins)
+      if (!latestByPatient.has(e.patient_id)) {
+        latestByPatient.set(e.patient_id, {
+          result: raw,
+          confirmed: !!d.confirmed,
+          occurred_at: e.occurred_at,
+        });
+      }
+    }
+
+    const testingOutcomes = Object.entries(outcomeBuckets)
+      .map(([outcome, count]) => ({ outcome, count }))
+      .filter((o) => o.count > 0);
+
+    /* ---------- CASCADE (patient-level, latest result) ---------- */
+    // screened       = distinct patients with any testing encounter
+    // reactive       = latest result is reactive
+    // confirmed      = reactive AND confirmed flag true on latest reactive encounter
+    // linked_to_care = patient.status === 'treatment'
+    // on_art         = has at least one treatment encounter AND status = treatment
+    const screenedPatientIds = new Set(testingEncounters.map((e) => e.patient_id));
+
+    let reactivePatients = 0;
+    let confirmedPatients = 0;
+    for (const [, v] of latestByPatient.entries()) {
+      if (v.result === 'reactive') reactivePatients++;
+      if (v.result === 'reactive' && v.confirmed) confirmedPatients++;
+    }
+
+    const treatmentPatientIds = new Set();
+    const treatmentEncounterPatientIds = new Set();
+    const treatmentEncounters = await db.Encounter.findAll({
+      where: { office: 'treatment', voided_at: null },
+      attributes: ['patient_id'],
+      raw: true,
+    });
+    for (const te of treatmentEncounters) treatmentEncounterPatientIds.add(te.patient_id);
+
+    for (const p of allPatients) {
+      const st = (p.status || '').toLowerCase();
+      if (st === 'treatment') treatmentPatientIds.add(p.id);
+    }
+
+    const linkedToCare = [...treatmentPatientIds].filter((id) => screenedPatientIds.has(id)).length;
+    const onArt = [...treatmentPatientIds].filter((id) => treatmentEncounterPatientIds.has(id)).length;
+
+    const testingFunnel = {
+      screened: screenedPatientIds.size,
+      reactive: reactivePatients,
+      confirmed: confirmedPatients,
+      linked_to_care: linkedToCare,
+      on_art: onArt,
+    };
+
+    /* ---------- TREND (last 6 months): tests, reactive, positivity ---------- */
+    const testingTrend = {};
+    Object.keys(enrollTrend).forEach((k) => {
+      testingTrend[k] = { tests: 0, reactive: 0 };
+    });
+    for (const e of resultEncounters) {
+      const d = e.occurred_at ? new Date(e.occurred_at) : null;
+      if (!d || isNaN(d.getTime())) continue;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (!(key in testingTrend)) continue;
+      testingTrend[key].tests++;
+      const raw = String((e.data || {}).result || '').toLowerCase().trim();
+      if (raw === 'reactive') testingTrend[key].reactive++;
+    }
+    const testingTrend6m = Object.entries(testingTrend).map(([month, v]) => ({
+      month,
+      tests: v.tests,
+      reactive: v.reactive,
+      positivity_rate:
+        v.tests > 0 ? Math.round((v.reactive / v.tests) * 1000) / 10 : 0,
+    }));
 
     /* ============ RESPONSE ============ */
     res.json({
-      /* core KPIs */
       total_users: totalUsers,
       active_users: activeUsers,
       total_patients: totalPatients,
       total_appointments: totalAppointments,
       recent_audits: recentAudits,
 
-      /* patient population */
       age_distribution: ageDistribution,
       gender_distribution: genderDistribution,
       purpose_distribution: purposeDistribution,
@@ -343,37 +379,139 @@ router.get('/dashboard/stats', async (req, res) => {
         adult: adultCount,
       },
 
-      /* enrollment & transitions */
-      enrollment_trend: Object.entries(enrollTrend).map(([month, count]) => ({
-        month,
-        count,
-      })),
-      transition_trend: Object.entries(transitionTrend).map(([month, count]) => ({
-        month,
-        count,
-      })),
+      enrollment_trend: Object.entries(enrollTrend).map(([month, count]) => ({ month, count })),
+      transition_trend: Object.entries(transitionTrend).map(([month, count]) => ({ month, count })),
       newly_enrolled_30d: newlyEnrolled30d,
 
-      /* appointments */
       appointments_by_status: appointmentsByStatus,
       appointment_trend: appointmentTrend,
       no_show_rate_30d: noShowRate30d,
       cancellation_rate_30d: cancellationRate30d,
       completion_rate_30d: completionRate30d,
 
-      /* queue */
       queue_today: queueToday,
 
-      /* clinical activity */
       encounters_this_month: encountersThisMonth,
       recently_active_patients_90d: recentlyActivePatients,
       retention_rate_180d: retentionRate,
 
-      /* user breakdown */
       users_by_role: usersByRole,
+
+      /* NEW — HIV testing */
+      testing_outcomes: testingOutcomes,
+      testing_funnel: testingFunnel,
+      testing_trend_6m: testingTrend6m,
+      total_tests_6m: resultEncounters.length,
     });
   } catch (error) {
     console.error('Dashboard stats error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* TESTING REPORT (date-range, CSV or JSON)                            */
+/* GET /admin/reports/testing?from=YYYY-MM-DD&to=YYYY-MM-DD&format=csv */
+/* ------------------------------------------------------------------ */
+router.get('/reports/testing', async (req, res) => {
+  try {
+    const { from, to, format = 'json' } = req.query;
+
+    // Default window: last 30 days
+    const toDate = to ? new Date(to + 'T23:59:59') : new Date();
+    const fromDate = from
+      ? new Date(from + 'T00:00:00')
+      : new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+      return res.status(400).json({ error: 'Invalid date range' });
+    }
+
+    const encounters = await db.Encounter.findAll({
+      where: {
+        office: 'testing',
+        voided_at: null,
+        occurred_at: { [Op.between]: [fromDate, toDate] },
+      },
+      attributes: ['id', 'patient_id', 'data', 'occurred_at', 'transaction_type_id'],
+      include: [
+        { model: db.TransactionType, as: 'TransactionType', attributes: ['name'] },
+        {
+          model: db.Patient,
+          as: 'Patient',
+          attributes: ['id', 'patient_facility_code', 'status', 'gender', 'birth_date'],
+        },
+        { model: db.User, as: 'Staff', attributes: ['id', 'username'] },
+      ],
+      order: [['occurred_at', 'DESC']],
+    });
+
+    const rows = encounters
+      .filter((e) => {
+        const d = e.data || {};
+        return d.result !== undefined && d.result !== null && d.result !== '';
+      })
+      .map((e) => {
+        const d = e.data || {};
+        return {
+          encounter_id: e.id,
+          occurred_at: e.occurred_at,
+          patient_code: e.Patient?.patient_facility_code || '',
+          patient_status: e.Patient?.status || '',
+          gender: e.Patient?.gender || '',
+          birth_date: e.Patient?.birth_date || '',
+          test_type: d.test_type || '',
+          specimen: d.specimen || '',
+          result: d.result || '',
+          confirmed: d.confirmed === true ? 'yes' : d.confirmed === false ? 'no' : '',
+          transaction_type: e.TransactionType?.name || '',
+          staff: e.Staff?.username || '',
+          notes: d.notes || '',
+        };
+      });
+
+    // Aggregate summary
+    const summary = {
+      total: rows.length,
+      non_reactive: rows.filter((r) => String(r.result).toLowerCase() === 'non-reactive').length,
+      reactive: rows.filter((r) => String(r.result).toLowerCase() === 'reactive').length,
+      inconclusive: rows.filter((r) =>
+        ['inconclusive', 'indeterminate'].includes(String(r.result).toLowerCase())
+      ).length,
+      confirmed: rows.filter((r) => r.confirmed === 'yes').length,
+      from: fromDate.toISOString().split('T')[0],
+      to: toDate.toISOString().split('T')[0],
+    };
+    summary.positivity_rate =
+      summary.total > 0 ? Math.round((summary.reactive / summary.total) * 1000) / 10 : 0;
+
+    if (format === 'csv') {
+      const headers = [
+        'encounter_id', 'occurred_at', 'patient_code', 'patient_status',
+        'gender', 'birth_date', 'test_type', 'specimen', 'result',
+        'confirmed', 'transaction_type', 'staff', 'notes',
+      ];
+      const esc = (v) => {
+        if (v === null || v === undefined) return '';
+        const s = String(v);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const csv = [
+        headers.join(','),
+        ...rows.map((r) => headers.map((h) => esc(r[h])).join(',')),
+      ].join('\n');
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename=testing-report-${summary.from}-to-${summary.to}.csv`
+      );
+      return res.send(csv);
+    }
+
+    res.json({ summary, rows });
+  } catch (error) {
+    console.error('Testing report error:', error);
     res.status(500).json({ error: error.message });
   }
 });

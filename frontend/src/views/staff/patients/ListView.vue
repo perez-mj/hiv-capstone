@@ -144,7 +144,8 @@
         <v-card variant="flat" class="table-card">
           <v-data-table-server v-model:page="currentPage" v-model:items-per-page="itemsPerPage" :headers="headers"
             :items="patients" :items-length="totalPatients" :loading="loading" :sort-by="sortBy"
-            @update:options="onUpdateOptions" hover class="modern-table">
+            :items-per-page-options="itemsPerPageOptions"
+            @update:options="onUpdateOptions" hover class="modern-table" hide-default-footer>
             <!-- Name + PFC -->
             <template #item.full_name="{ item }">
               <div class="d-flex flex-column">
@@ -256,17 +257,53 @@
                 </v-btn>
               </div>
             </template>
-
-            <!-- Footer -->
-            <template #bottom>
-              <div class="table-footer">
-                <span class="text-caption text-medium-emphasis">
-                  Showing <strong>{{ patients.length }}</strong>
-                  of <strong>{{ totalPatients }}</strong> patients
-                </span>
-              </div>
-            </template>
           </v-data-table-server>
+
+          <!-- ─── Pagination footer ─── -->
+          <div class="table-footer">
+            <span class="text-caption text-medium-emphasis">
+              Showing
+              <strong>{{ rangeStart }}–{{ rangeEnd }}</strong>
+              of <strong>{{ totalPatients }}</strong> patients
+            </span>
+
+            <v-spacer />
+
+            <div class="d-flex align-center ga-3 flex-wrap justify-end">
+              <v-select
+                v-model="itemsPerPage"
+                :items="itemsPerPageOptions"
+                density="compact"
+                variant="outlined"
+                hide-details
+                class="page-size-select"
+                label="Rows"
+                @update:model-value="onItemsPerPageChange"
+              />
+
+              <div class="d-flex align-center ga-1">
+                <v-btn
+                  icon="mdi-chevron-left"
+                  size="small"
+                  variant="text"
+                  :disabled="currentPage <= 1 || loading"
+                  aria-label="Previous page"
+                  @click="prevPage"
+                />
+                <span class="text-body-2 px-2">
+                  Page <strong>{{ currentPage }}</strong> of <strong>{{ pageCount }}</strong>
+                </span>
+                <v-btn
+                  icon="mdi-chevron-right"
+                  size="small"
+                  variant="text"
+                  :disabled="currentPage >= pageCount || loading"
+                  aria-label="Next page"
+                  @click="nextPage"
+                />
+              </div>
+            </div>
+          </div>
         </v-card>
       </v-col>
     </v-row>
@@ -329,6 +366,13 @@ const purposeOptions = [
   { title: 'Treatment', value: 'treatment' }
 ]
 
+const itemsPerPageOptions = [
+  { title: '10', value: 10 },
+  { title: '20', value: 20 },
+  { title: '50', value: 50 },
+  { title: '100', value: 100 },
+]
+
 const yearOptions = computed(() => {
   const currentYear = new Date().getFullYear()
   return Array.from({ length: 10 }, (_, i) => {
@@ -350,6 +394,48 @@ const headers = [
 const hasActiveFilters = computed(
   () => !!searchQuery.value || !!purposeFilter.value || !!yearFilter.value
 )
+
+/* ─────────────── Pagination computed ─────────────── */
+const pageCount = computed(() =>
+  Math.max(1, Math.ceil(totalPatients.value / itemsPerPage.value))
+)
+
+const rangeStart = computed(() => {
+  if (totalPatients.value === 0) return 0
+  return (currentPage.value - 1) * itemsPerPage.value + 1
+})
+
+const rangeEnd = computed(() =>
+  Math.min(currentPage.value * itemsPerPage.value, totalPatients.value)
+)
+
+/* ─────────────── Pagination methods ─────────────── */
+function prevPage() {
+  if (currentPage.value > 1) {
+    currentPage.value--
+    loadPatients()
+  }
+}
+
+function nextPage() {
+  if (currentPage.value < pageCount.value) {
+    currentPage.value++
+    loadPatients()
+  }
+}
+
+function onItemsPerPageChange() {
+  currentPage.value = 1
+  loadPatients()
+}
+
+// Clamp page if total shrinks (e.g. after delete/filter) below current page
+watch(pageCount, (count) => {
+  if (currentPage.value > count) {
+    currentPage.value = count
+    loadPatients()
+  }
+})
 
 /* ─────────────── Mask toggle + persistence ─────────────── */
 function toggleMask() {
@@ -619,9 +705,15 @@ onBeforeUnmount(() => {
 .table-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
   padding: 12px 20px;
   border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.page-size-select {
+  max-width: 96px;
 }
 
 /* ─── Empty state ─── */

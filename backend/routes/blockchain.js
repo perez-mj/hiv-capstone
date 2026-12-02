@@ -232,5 +232,38 @@ router.get(
   }
 );
 
+router.post(
+  '/metrics/create',
+  auth,
+  roleCheck('admin', 'staff'),
+  async (req, res) => {
+    try {
+      const { patientId } = req.body;
+      if (!patientId) {
+        return res.status(400).json({ error: 'patientId is required' });
+      }
+      const patient = await require('../models').Patient.findByPk(patientId);
+      if (!patient) {
+        return res.status(404).json({ error: 'Patient not found' });
+      }
+      // Re-anchor current state — this is what you call to get SubmitTime/ConfirmTime/txid
+      const anchorResult = await blockchainService.anchorPatientUpdate(
+        patient,
+        req.user.id,
+        ['metrics_test']
+      );
+      return res.json({
+        patientId,
+        txid: anchorResult?.txid || null,
+        submitTime: anchorResult?.submitTime || null,
+        confirmTime: anchorResult?.confirmTime || null,
+        confirmations: anchorResult?.confirmations ?? null,
+        payloadHash: anchorResult?.hash || null
+      });
+    } catch (error) {
+      return res.status(500).json({ error: error.message });
+    }
+  }
+);
 
 module.exports = router;

@@ -115,15 +115,26 @@ export default {
     return response.data
   },
 
-  /**
-   * Delete a patient (soft by default, hard=true for admin).
-   */
-  async deletePatient(id, hard = false) {
-    const response = await api.delete(`/patients/${id}`, {
-      params: { hard }
-    })
-    return response.data
-  },
+/**
+ * Delete a patient.
+ *
+ * Soft delete (default): backend sets status → 'inactive' and writes a
+ *   patient.soft_delete anchor.
+ *
+ * Hard delete (?hard=true, admin only): backend refuses (HTTP 409) if the
+ *   patient has any encounters / appointments / queue entries. Otherwise it
+ *   writes a patient.hard_delete anchor first, then destroys the row.
+ *
+ * @param {number|string} id
+ * @param {boolean} hard
+ * @param {string|null} reason — optional; logged to AuditLog.metadata.reason
+ */
+async deletePatient(id, hard = false, reason = null) {
+  const params = { hard }
+  if (reason) params.reason = reason
+  const response = await api.delete(`/patients/${id}`, { params })
+  return response.data
+},
 
   /**
    * Patient history (appointments, testing, treatment).

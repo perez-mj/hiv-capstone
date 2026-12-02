@@ -3,93 +3,105 @@
   <!-- text -->
   <v-text-field
     v-if="field.type === 'text'"
-    :model-value="modelValue"
+    v-model="model"
     :label="label"
     :rules="rules"
     :maxlength="field.maxLength || undefined"
     variant="outlined"
-    @update:model-value="$emit('update:modelValue', $event)"
+    density="comfortable"
+    hide-details="auto"
   />
 
   <!-- number -->
-  <v-text-field
+  <v-number-input
     v-else-if="field.type === 'number'"
-    :model-value="modelValue"
+    v-model="model"
     :label="label"
-    :rules="[...rules, numberRangeRule]"
-    type="number"
+    :rules="rules"
+    :min="field.min"
+    :max="field.max"
+    :precision="field.precision ?? null"
+    :step="field.step ?? 1"
     variant="outlined"
-    @update:model-value="onNumberInput"
+    density="comfortable"
+    control-variant="stacked"
+    reverse
+    hide-details="auto"
   />
 
   <!-- textarea -->
   <v-textarea
     v-else-if="field.type === 'textarea'"
-    :model-value="modelValue"
+    v-model="model"
     :label="label"
     :rules="rules"
     :maxlength="field.maxLength || undefined"
     variant="outlined"
+    density="comfortable"
     rows="3"
     auto-grow
-    @update:model-value="$emit('update:modelValue', $event)"
+    hide-details="auto"
   />
 
   <!-- enum (single select) -->
   <v-select
     v-else-if="field.type === 'enum'"
-    :model-value="modelValue"
+    v-model="model"
     :items="field.options || []"
     :label="label"
     :rules="rules"
     variant="outlined"
+    density="comfortable"
     clearable
-    @update:model-value="$emit('update:modelValue', $event)"
+    hide-details="auto"
   />
 
   <!-- multiselect -->
   <v-select
     v-else-if="field.type === 'multiselect'"
-    :model-value="modelValue"
+    v-model="model"
     :items="field.options || []"
     :label="label"
     :rules="rules"
     variant="outlined"
+    density="comfortable"
     multiple
     chips
     closable-chips
-    @update:model-value="$emit('update:modelValue', $event)"
+    hide-details="auto"
   />
 
   <!-- boolean -->
   <v-switch
     v-else-if="field.type === 'boolean'"
-    :model-value="modelValue"
+    v-model="model"
     :label="label"
+    :rules="rules"
     color="primary"
     inset
-    hide-details
-    @update:model-value="$emit('update:modelValue', $event)"
+    hide-details="auto"
   />
 
   <!-- date -->
   <v-text-field
     v-else-if="field.type === 'date'"
-    :model-value="modelValue"
+    v-model="model"
     :label="label"
     :rules="rules"
     type="datetime-local"
     variant="outlined"
-    @update:model-value="$emit('update:modelValue', $event)"
+    density="comfortable"
+    hide-details="auto"
   />
 
   <!-- unknown type: show a muted fallback -->
   <v-text-field
     v-else
-    :model-value="modelValue"
     :label="`${label} (unsupported type: ${field.type})`"
     variant="outlined"
+    density="comfortable"
     disabled
+    hide-details
   />
 </template>
 
@@ -98,45 +110,52 @@ import { computed } from 'vue';
 
 const props = defineProps({
   field: { type: Object, required: true },
-  modelValue: { type: [String, Number, Boolean, Array, null], default: null },
 });
-defineEmits(['update:modelValue']);
 
-const label = computed(() => props.field.required ? `${props.field.label} *` : props.field.label);
+/*
+ * `defineModel` normalizes `undefined` to `null` and keeps the child
+ * in sync with the parent's v-model. This is what makes v-number-input
+ * keep the typed value instead of reverting on blur.
+ */
+const model = defineModel({ default: null });
+
+const label = computed(() =>
+  props.field.required ? `${props.field.label} *` : props.field.label
+);
 
 const rules = computed(() => {
-  if (!props.field.required) return [];
   const f = props.field;
+
+  // ── number ──
+  if (f.type === 'number') {
+    const list = [];
+    if (f.required) {
+      list.push(
+        (v) =>
+          (v !== '' && v !== null && v !== undefined) ||
+          `${f.label} is required`
+      );
+    }
+    list.push((v) => {
+      if (v === '' || v === null || v === undefined) return true;
+      const n = Number(v);
+      if (Number.isNaN(n)) return 'Must be a number';
+      if (f.min !== undefined && n < f.min) return `Minimum is ${f.min}`;
+      if (f.max !== undefined && n > f.max) return `Maximum is ${f.max}`;
+      return true;
+    });
+    return list;
+  }
+
+  if (!f.required) return [];
+
   switch (f.type) {
     case 'multiselect':
       return [(v) => (Array.isArray(v) && v.length > 0) || `${f.label} is required`];
     case 'boolean':
       return [(v) => v === true || `${f.label} must be checked`];
-    case 'number':
-      return [(v) => (v !== '' && v !== null && v !== undefined) || `${f.label} is required`];
     default:
       return [(v) => (v !== '' && v !== null && v !== undefined) || `${f.label} is required`];
   }
 });
-
-const numberRangeRule = (v) => {
-  if (v === '' || v === null || v === undefined) return true;
-  const n = Number(v);
-  if (Number.isNaN(n)) return 'Must be a number';
-  if (props.field.min !== undefined && n < props.field.min) return `Minimum is ${props.field.min}`;
-  if (props.field.max !== undefined && n > props.field.max) return `Maximum is ${props.field.max}`;
-  return true;
-};
-
-function onNumberInput(value) {
-  // emit as number when possible, else raw string
-  if (value === '' || value === null || value === undefined) {
-    return;
-  }
-  const n = Number(value);
-  // Emit raw so the field doesn't fight user typing, but keep numeric when clean
-  if (!Number.isNaN(n) && String(n) === String(value)) {
-    return;
-  }
-}
 </script>

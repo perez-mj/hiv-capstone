@@ -29,10 +29,14 @@
     ───────────────────────────────────────────── -->
     <v-card variant="flat" class="table-card">
       <v-data-table
+        v-model:page="page"
+        v-model:items-per-page="itemsPerPage"
         :headers="headers"
         :items="settingsList"
         :loading="loading"
         :sort-by="[{ key: 'office', order: 'asc' }]"
+        :items-per-page-options="itemsPerPageOptions"
+        hide-default-footer
         hover
         class="modern-table"
       >
@@ -197,17 +201,53 @@
             </v-btn>
           </div>
         </template>
-
-        <!-- Footer -->
-        <template #bottom>
-          <div class="table-footer">
-            <span class="text-caption text-medium-emphasis">
-              Showing <strong>{{ settingsList.length }}</strong> settings
-              configuration{{ settingsList.length === 1 ? '' : 's' }}
-            </span>
-          </div>
-        </template>
       </v-data-table>
+
+      <!-- ─── Pagination footer ─── -->
+      <div class="table-footer">
+        <span class="text-caption text-medium-emphasis">
+          Showing
+          <strong>{{ rangeStart }}–{{ rangeEnd }}</strong>
+          of <strong>{{ settingsList.length }}</strong>
+          setting{{ settingsList.length === 1 ? '' : 's' }}
+        </span>
+
+        <v-spacer />
+
+        <div class="d-flex align-center ga-3 flex-wrap justify-end">
+          <v-select
+            v-model="itemsPerPage"
+            :items="itemsPerPageOptions"
+            density="compact"
+            variant="outlined"
+            hide-details
+            class="page-size-select"
+            label="Rows"
+          />
+
+          <div class="d-flex align-center ga-1">
+            <v-btn
+              icon="mdi-chevron-left"
+              size="small"
+              variant="text"
+              :disabled="page <= 1 || loading"
+              aria-label="Previous page"
+              @click="prevPage"
+            />
+            <span class="text-body-2 px-2">
+              Page <strong>{{ page }}</strong> of <strong>{{ pageCount }}</strong>
+            </span>
+            <v-btn
+              icon="mdi-chevron-right"
+              size="small"
+              variant="text"
+              :disabled="page >= pageCount || loading"
+              aria-label="Next page"
+              @click="nextPage"
+            />
+          </div>
+        </div>
+      </div>
     </v-card>
 
     <!-- ─────────────────────────────────────────────
@@ -705,13 +745,24 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import appointmentSettingService from '@/services/appointmentSettingService'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
 /* ─────────────── State ─────────────── */
 const settings = ref([])
 const loading = ref(false)
+
+/* ─────────────── Pagination ─────────────── */
+const page = ref(1)
+const itemsPerPage = ref(10)
+const itemsPerPageOptions = [
+  { title: '5', value: 5 },
+  { title: '10', value: 10 },
+  { title: '25', value: 25 },
+  { title: '50', value: 50 },
+  { title: 'All', value: -1 },
+]
 
 const dialog = ref(false)
 const dialogTitle = ref('New Appointment Settings')
@@ -796,6 +847,37 @@ const availableOffices = computed(() => {
     }))
   offices.push({ text: 'Global (All Offices)', value: 'all' })
   return offices
+})
+
+/* ─────────────── Pagination computed ─────────────── */
+const pageCount = computed(() => {
+  if (itemsPerPage.value === -1) return 1
+  return Math.max(1, Math.ceil(settingsList.value.length / itemsPerPage.value))
+})
+
+const rangeStart = computed(() => {
+  if (settingsList.value.length === 0) return 0
+  if (itemsPerPage.value === -1) return 1
+  return (page.value - 1) * itemsPerPage.value + 1
+})
+
+const rangeEnd = computed(() => {
+  if (itemsPerPage.value === -1) return settingsList.value.length
+  return Math.min(page.value * itemsPerPage.value, settingsList.value.length)
+})
+
+/* ─────────────── Pagination methods ─────────────── */
+function prevPage() {
+  if (page.value > 1) page.value--
+}
+
+function nextPage() {
+  if (page.value < pageCount.value) page.value++
+}
+
+// Clamp page when data shrinks (e.g. after delete)
+watch(pageCount, (count) => {
+  if (page.value > count) page.value = count
 })
 
 /* ─────────────── Helpers ─────────────── */
@@ -1086,9 +1168,15 @@ onMounted(loadSettings)
 .table-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
   padding: 12px 20px;
   border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.page-size-select {
+  max-width: 96px;
 }
 
 /* ─── Empty state ─── */

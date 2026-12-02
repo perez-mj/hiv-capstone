@@ -294,6 +294,45 @@ function defaultDateTimeLocal() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/* ─────────────────────────────────────────────
+ * Schema-driven form.data initialization.
+ * Every schema field gets a typed empty value before DynamicField
+ * mounts, so v-number-input starts from `null` (controlled) rather
+ * than `undefined` (uncontrolled). Combined with `precision: null`
+ * in DynamicField, this stops the value reverting on blur.
+ * Keys are cleared in place to keep `form.data` identity stable.
+ * ───────────────────────────────────────────── */
+function initializeFormData(fields) {
+  Object.keys(form.data).forEach(k => delete form.data[k]);
+  for (const f of fields) {
+    if (!f?.key) continue;
+    switch (f.type) {
+      case 'number':
+        form.data[f.key] = null;
+        break;
+      case 'multiselect':
+        form.data[f.key] = [];
+        break;
+      case 'boolean':
+        form.data[f.key] = false;
+        break;
+      default:
+        form.data[f.key] = '';
+    }
+  }
+}
+
+// Reinitialize whenever the selected transaction type changes.
+// `immediate: true` matters for the queue-prefill path.
+watch(
+  () => form.transaction_type_id,
+  () => {
+    initializeFormData(currentChecklistFields.value);
+    formRef.value?.resetValidation();
+  },
+  { immediate: true }
+);
+
 function onScheduled(appointment) {
   notify(
     `Follow-up scheduled for ${appointment.appointment_date} at ${appointment.time_slot}.`,
@@ -373,19 +412,13 @@ function resetForm() {
     form.transaction_type_id = transactionTypes.value.length === 1 ? transactionTypes.value[0].id : null;
   }
   form.occurred_at = defaultDateTimeLocal();
-  form.data = {};
   form.scheduleFollowUp = false;
+
+  // Clear keys in place (stable identity) and reinitialize typed defaults.
+  initializeFormData(currentChecklistFields.value);
+
   formRef.value?.resetValidation();
 }
-
-// Clear stale keys when the transaction type changes
-watch(
-  () => form.transaction_type_id,
-  () => {
-    form.data = {};
-    formRef.value?.resetValidation();
-  }
-);
 
 async function submit() {
   if (!formRef.value) return;

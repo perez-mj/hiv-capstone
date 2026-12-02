@@ -92,21 +92,34 @@ class PatientController {
     }
   }
 
-  async delete(req, res) {
-    try {
-      const { id } = req.params;
-      const { hard = false } = req.query;
-      const result = await patientService.deletePatient(
-        id, hard === 'true', req.user.id, req
-      );
-      res.json(result);
-    } catch (error) {
-      if (error.message === 'Patient not found')
-        return res.status(404).json({ error: error.message });
-      console.error('Error deleting patient:', error);
-      res.status(500).json({ error: error.message });
+async delete(req, res) {
+  try {
+    const { id } = req.params;
+    const { hard = 'false', reason = null } = req.query;
+
+    const result = await patientService.deletePatient(
+      id,
+      hard === 'true' || hard === true,
+      req.user.id,
+      req,
+      typeof reason === 'string' && reason.trim() ? reason.trim() : null
+    );
+
+    res.json(result);
+  } catch (error) {
+    if (error.message === 'Patient not found') {
+      return res.status(404).json({ error: error.message });
     }
+    if (error.message.startsWith('Hard delete blocked:')) {
+      return res.status(409).json({ error: error.message });
+    }
+    if (error.message.startsWith('Hard delete aborted:')) {
+      return res.status(503).json({ error: error.message });
+    }
+    console.error('Error deleting patient:', error);
+    res.status(500).json({ error: error.message });
   }
+}
 
   async getMyProfile(req, res) {
   try {

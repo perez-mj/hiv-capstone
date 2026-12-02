@@ -34,7 +34,7 @@ const TRANSACTION_TYPES = [
     checklist_schema: asJson({
       fields: [
         { key: 'result', label: 'Result', type: 'enum', required: true,
-          options: ['negative', 'positive', 'inconclusive'] },
+          options: ['non-reactive', 'reactive', 'inconclusive'] },
         { key: 'confirmed', label: 'Confirmed', type: 'boolean', required: true },
         { key: 'notes', label: 'Notes', type: 'textarea', required: false, maxLength: 1000 },
       ],

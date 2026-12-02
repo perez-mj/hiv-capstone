@@ -81,10 +81,14 @@
     ───────────────────────────────────────────── -->
     <v-card variant="flat" class="table-card">
       <v-data-table
+        v-model:page="page"
+        v-model:items-per-page="itemsPerPage"
         :headers="headers"
         :items="filteredTypes"
         :loading="loading"
         :sort-by="[{ key: 'name', order: 'asc' }]"
+        :items-per-page-options="itemsPerPageOptions"
+        hide-default-footer
         hover
         class="modern-table"
       >
@@ -128,7 +132,7 @@
           </span>
         </template>
 
-        <!-- ← NEW: Checklist column -->
+        <!-- Checklist column -->
         <template #item.checklist="{ item }">
           <div class="d-flex align-center ga-2">
             <v-chip
@@ -163,7 +167,6 @@
         <!-- Actions -->
         <template #item.actions="{ item }">
           <div class="d-flex justify-center ga-1">
-            <!-- ← NEW: Checklist builder button -->
             <v-tooltip text="Configure checklist" location="top">
               <template #activator="{ props }">
                 <v-btn
@@ -240,17 +243,55 @@
             </v-btn>
           </div>
         </template>
-
-        <!-- Footer -->
-        <template #bottom>
-          <div class="table-footer">
-            <span class="text-caption text-medium-emphasis">
-              Showing <strong>{{ filteredTypes.length }}</strong>
-              of <strong>{{ transactionTypes.length }}</strong> transaction types
-            </span>
-          </div>
-        </template>
       </v-data-table>
+
+      <!-- ─── Pagination footer ─── -->
+      <div class="table-footer">
+        <span class="text-caption text-medium-emphasis">
+          Showing
+          <strong>{{ rangeStart }}–{{ rangeEnd }}</strong>
+          of <strong>{{ filteredTypes.length }}</strong> transaction types
+          <span v-if="filteredTypes.length !== transactionTypes.length">
+            (filtered from {{ transactionTypes.length }})
+          </span>
+        </span>
+
+        <v-spacer />
+
+        <div class="d-flex align-center ga-3 flex-wrap justify-end">
+          <v-select
+            v-model="itemsPerPage"
+            :items="itemsPerPageOptions"
+            density="compact"
+            variant="outlined"
+            hide-details
+            class="page-size-select"
+            label="Rows"
+          />
+
+          <div class="d-flex align-center ga-1">
+            <v-btn
+              icon="mdi-chevron-left"
+              size="small"
+              variant="text"
+              :disabled="page <= 1 || loading"
+              aria-label="Previous page"
+              @click="prevPage"
+            />
+            <span class="text-body-2 px-2">
+              Page <strong>{{ page }}</strong> of <strong>{{ pageCount }}</strong>
+            </span>
+            <v-btn
+              icon="mdi-chevron-right"
+              size="small"
+              variant="text"
+              :disabled="page >= pageCount || loading"
+              aria-label="Next page"
+              @click="nextPage"
+            />
+          </div>
+        </div>
+      </div>
     </v-card>
 
     <!-- ─────────────────────────────────────────────
@@ -417,7 +458,7 @@
       </v-card>
     </v-dialog>
 
-    <!-- ← NEW: Checklist Builder -->
+    <!-- Checklist Builder -->
     <ChecklistBuilder
       v-model="checklistDialog"
       :transaction-type="checklistItem"
@@ -484,14 +525,25 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import transactionTypeService from '@/services/transactionTypeService';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
-import ChecklistBuilder from './ChecklistBuilder.vue';   // ← NEW
+import ChecklistBuilder from './ChecklistBuilder.vue';
 
 /* ─────────────── State ─────────────── */
 const transactionTypes = ref([]);
 const loading = ref(false);
+
+/* ─────────────── Pagination ─────────────── */
+const page = ref(1);
+const itemsPerPage = ref(10);
+const itemsPerPageOptions = [
+  { title: '5', value: 5 },
+  { title: '10', value: 10 },
+  { title: '25', value: 25 },
+  { title: '50', value: 50 },
+  { title: 'All', value: -1 },
+];
 
 const filters = ref({
   office: null,
@@ -518,7 +570,7 @@ const toggleDialog = ref(false);
 const toggleItem = ref(null);
 const toggling = ref(false);
 
-/* ─────────────── ← NEW: Checklist state ─────────────── */
+/* ─────────────── Checklist state ─────────────── */
 const checklistDialog = ref(false);
 const checklistItem = ref(null);
 
@@ -536,7 +588,6 @@ const statusOptions = [
   { text: 'Inactive', value: '0' }
 ];
 
-// ← CHANGED: added Checklist column
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Office', key: 'office', sortable: true, width: '140px' },
@@ -569,6 +620,45 @@ const filteredTypes = computed(() => {
   }
 
   return items;
+});
+
+/* ─────────────── Pagination computed ─────────────── */
+const pageCount = computed(() => {
+  if (itemsPerPage.value === -1) return 1;
+  return Math.max(1, Math.ceil(filteredTypes.value.length / itemsPerPage.value));
+});
+
+const rangeStart = computed(() => {
+  if (filteredTypes.value.length === 0) return 0;
+  if (itemsPerPage.value === -1) return 1;
+  return (page.value - 1) * itemsPerPage.value + 1;
+});
+
+const rangeEnd = computed(() => {
+  if (itemsPerPage.value === -1) return filteredTypes.value.length;
+  return Math.min(page.value * itemsPerPage.value, filteredTypes.value.length);
+});
+
+/* ─────────────── Pagination methods ─────────────── */
+function prevPage() {
+  if (page.value > 1) page.value--;
+}
+
+function nextPage() {
+  if (page.value < pageCount.value) page.value++;
+}
+
+// Reset to page 1 when filters change
+watch(
+  () => [filters.value.office, filters.value.is_active, filters.value.search],
+  () => {
+    page.value = 1;
+  }
+);
+
+// Clamp page if data shrinks below current page (e.g. delete, filter)
+watch(pageCount, (count) => {
+  if (page.value > count) page.value = count;
 });
 
 /* ─────────────── Helpers ─────────────── */
@@ -678,14 +768,13 @@ async function saveTransactionType() {
   }
 }
 
-/* ─────────────── ← NEW: Checklist ─────────────── */
+/* ─────────────── Checklist ─────────────── */
 function openChecklistDialog(item) {
   checklistItem.value = item;
   checklistDialog.value = true;
 }
 
 function onChecklistSaved(updated) {
-  // Patch in place so we don't refetch everything
   const idx = transactionTypes.value.findIndex(t => t.id === updated.id);
   if (idx !== -1) transactionTypes.value.splice(idx, 1, updated);
   showSnackbar('Checklist updated successfully');
@@ -754,7 +843,6 @@ onMounted(loadTransactionTypes);
 </script>
 
 <style scoped>
-/* … same styles as before, plus nothing new needed … */
 .transaction-types-tab {
   padding: 24px;
   max-width: 1400px;
@@ -795,10 +883,13 @@ onMounted(loadTransactionTypes);
 .table-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
   padding: 12px 20px;
   border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
+.page-size-select { max-width: 96px; }
 .color-dot {
   width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
   box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, 0.06);

@@ -231,27 +231,26 @@ const statusIcon = computed(() => {
 
 const loadPatientData = async () => {
   try {
-    // Get patient by user ID
     const response = await api.get('/patients/me');
     patient.value = response.data;
-    
+
     // Load appointments
     await appointmentStore.loadMyAppointments();
     const allAppointments = appointmentStore.appointments;
-    
-    // Filter upcoming appointments (pending or checked-in)
+
     upcomingAppointments.value = allAppointments
       .filter(a => ['pending', 'checked-in'].includes(a.status))
       .sort((a, b) => new Date(a.appointment_date) - new Date(b.appointment_date));
-    
-    // Count completed visits
-    completedVisits.value = allAppointments.filter(a => a.status === 'completed').length;
-    
+
+    // ✅ Count total visits from encounters (matches Visit History page)
+    const encountersResponse = await api.get('/encounters/my');
+    completedVisits.value = (encountersResponse.data || []).length;
+
     // Load test results
     const historyResponse = await api.get(`/patients/${patient.value.id}/history`);
     const testingHistory = historyResponse.data.testing || [];
     recentTests.value = testingHistory.slice(0, 5);
-    
+
   } catch (error) {
     console.error('Error loading patient data:', error);
   }

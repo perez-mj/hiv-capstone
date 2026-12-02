@@ -286,33 +286,94 @@ class PatientService {
   }
 
   // ---------- DELETE ----------
-  async deletePatient(id, hardDelete = false, userId = null, req = null) {
-    const patient = await this.getPatientById(id);
-    const oldData = patient.toJSON();
+async deletePatient(id, hardDelete = false, userId = null, req = null, reason = null) {
+  const patient = await this.getPatientById(id);
+  const oldData = patient.toJSON();
 
-    if (hardDelete) {
-      await patient.destroy({ force: true });
+  // ── HARD DELETE ────────────────────────────────────────────────────────
+  if (hardDelete) {
+    // F4: cascade guard. Encounters/appointments/queue_entries use
+    // ON DELETE CASCADE on patient_id, so destroying the patient silently
+    // drops clinical history that was never individually anchored. Refuse
+    // when any exist; the operator must archive instead.
+    const [encounterCount, appointmentCount, queueCount] = await Promise.all([
+      db.Encounter.count({ where: { patient_id: patient.id } }),
+      db.Appointment.count({ where: { patient_id: patient.id } }),
+      db.QueueEntry.count({ where: { patient_id: patient.id } })
+    ]);
 
-      await blockchainService.anchorPatientDelete(patient, userId, true);
-
-      audit.write({
-        userId, action: 'DELETE', entityType: 'Patient', entityId: id,
-        oldData, ipAddress: req?.ip, userAgent: req?.get?.('User-Agent')
-      });
-      return { deleted: true, hard: true };
+    if (encounterCount + appointmentCount + queueCount > 0) {
+      throw new Error(
+        'Hard delete blocked: patient has ' +
+        `${encounterCount} encounter(s), ${appointmentCount} appointment(s), ` +
+        `${queueCount} queue entry(ies). Archive (soft delete) instead.`
+      );
     }
 
-    await patient.update({ status: 'inactive' });
+    // F4: anchor BEFORE destroy. anchorPatientDelete() operates on the
+    // in-memory patient instance, so it works with or without the row.
+    // If the anchor fails, we abort — better a stuck delete than a
+    // silent loss of the audit trail.
+    const anchorResult = await blockchainService.anchorPatientDelete(
+      patient, userId, true
+    );
 
-    await blockchainService.anchorPatientDelete(patient, userId, false);
+    if (!anchorResult) {
+      throw new Error(
+        'Hard delete aborted: failed to write patient.hard_delete anchor. ' +
+        'Retry when the blockchain node is reachable.'
+      );
+    }
+
+    await patient.destroy({ force: true });
 
     audit.write({
-      userId, action: 'SOFT_DELETE', entityType: 'Patient', entityId: id,
-      oldData, newData: { status: 'inactive' },
-      ipAddress: req?.ip, userAgent: req?.get?.('User-Agent')
+      userId,
+      action: 'DELETE',
+      entityType: 'Patient',
+      entityId: id,
+      oldData,
+      metadata: {
+        txid: anchorResult.txid,
+        anchor_hash: anchorResult.hash,
+        ...(reason ? { reason } : {})
+      },
+      ipAddress: req?.ip,
+      userAgent: req?.get?.('User-Agent')
     });
-    return { deleted: true, hard: false, status: 'inactive' };
+
+    return { deleted: true, hard: true, txid: anchorResult.txid };
   }
+
+  // ── SOFT DELETE ────────────────────────────────────────────────────────
+  await patient.update({ status: 'inactive' });
+
+  const anchorResult = await blockchainService.anchorPatientDelete(
+    patient, userId, false
+  );
+
+  audit.write({
+    userId,
+    action: 'SOFT_DELETE',
+    entityType: 'Patient',
+    entityId: id,
+    oldData,
+    newData: { status: 'inactive' },
+    metadata: {
+      ...(anchorResult ? { txid: anchorResult.txid } : {}),
+      ...(reason ? { reason } : {})
+    },
+    ipAddress: req?.ip,
+    userAgent: req?.get?.('User-Agent')
+  });
+
+  return {
+    deleted: true,
+    hard: false,
+    status: 'inactive',
+    txid: anchorResult?.txid || null
+  };
+}
 
   // ---------- REGENERATE CODE ----------
   async regeneratePatientCode(id, userId = null, req = null) {

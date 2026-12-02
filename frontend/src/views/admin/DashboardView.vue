@@ -6,7 +6,6 @@
     <!-- ============================================================ -->
     <v-card class="rounded-lg mb-4">
       <v-card-text class="pa-4">
-        <!-- Header row -->
         <div class="d-flex justify-space-between align-center mb-4">
           <div>
             <div class="text-h6 font-weight-bold">Admin Dashboard</div>
@@ -14,22 +13,34 @@
               Welcome back, {{ user?.username }}. HIV clinic overview.
             </div>
           </div>
-          <v-btn
-            color="primary"
-            variant="tonal"
-            rounded
-            :loading="loading"
-            class="text-capitalize"
-            @click="refreshStats"
-          >
-            <v-icon left size="18">mdi-refresh</v-icon>
-            Refresh
-          </v-btn>
+          <div class="d-flex gap-2">
+            <!-- NEW: Reports button -->
+            <v-btn
+              color="secondary"
+              variant="tonal"
+              rounded
+              class="text-capitalize"
+              @click="openReports"
+            >
+              <v-icon left size="18">mdi-file-chart-outline</v-icon>
+              Reports
+            </v-btn>
+            <v-btn
+              color="primary"
+              variant="tonal"
+              rounded
+              :loading="loading"
+              class="text-capitalize"
+              @click="refreshStats"
+            >
+              <v-icon left size="18">mdi-refresh</v-icon>
+              Refresh
+            </v-btn>
+          </div>
         </div>
 
         <v-divider class="mb-4"></v-divider>
 
-        <!-- Primary KPIs — clinic-critical -->
         <v-row dense>
           <v-col
             v-for="kpi in primaryKpis"
@@ -54,6 +65,145 @@
         </v-row>
       </v-card-text>
     </v-card>
+
+    <!-- ============================================================ -->
+    <!-- NEW: HIV TESTING CASCADE + OUTCOMES                          -->
+    <!-- ============================================================ -->
+    <v-row class="mb-2">
+      <v-col cols="12" md="7">
+        <v-card class="rounded-lg h-100">
+          <v-card-title class="d-flex justify-space-between align-center py-3">
+            <span class="text-body-1 font-weight-medium">HIV Testing Cascade</span>
+            <span class="text-caption text-medium-emphasis">all-time, patient-level</span>
+          </v-card-title>
+          <v-divider></v-divider>
+          <v-card-text>
+            <div v-if="funnelRows.length" class="hbar-chart">
+              <div v-for="item in funnelRows" :key="item.key" class="hbar-row">
+                <div class="hbar-label">{{ item.label }}</div>
+                <div class="hbar-track">
+                  <div
+                    class="hbar-fill"
+                    :style="{ width: hBarWidth(item.count, maxFunnel) + '%', background: item.color }"
+                  ></div>
+                </div>
+                <div class="hbar-value">{{ item.count }}</div>
+              </div>
+            </div>
+            <div v-else class="text-center py-6 text-medium-emphasis">
+              No testing encounters recorded yet
+            </div>
+            <v-divider class="my-3"></v-divider>
+            <div class="d-flex flex-wrap" style="gap: 16px;">
+              <div>
+                <div class="text-caption text-medium-emphasis">Linkage rate</div>
+                <div class="text-body-1 font-weight-bold">
+                  {{ pct(stats.testing_funnel?.linked_to_care, stats.testing_funnel?.confirmed) }}%
+                </div>
+              </div>
+              <div>
+                <div class="text-caption text-medium-emphasis">ART initiation</div>
+                <div class="text-body-1 font-weight-bold">
+                  {{ pct(stats.testing_funnel?.on_art, stats.testing_funnel?.confirmed) }}%
+                </div>
+              </div>
+              <div>
+                <div class="text-caption text-medium-emphasis">Positivity</div>
+                <div class="text-body-1 font-weight-bold">
+                  {{ pct(stats.testing_funnel?.reactive, stats.testing_funnel?.screened) }}%
+                </div>
+              </div>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" md="5">
+        <v-card class="rounded-lg h-100">
+          <v-card-title class="d-flex justify-space-between align-center py-3">
+            <span class="text-body-1 font-weight-medium">Test Outcomes</span>
+            <span class="text-caption text-medium-emphasis">
+              {{ stats.total_tests_6m || 0 }} results
+            </span>
+          </v-card-title>
+          <v-divider></v-divider>
+          <v-card-text>
+            <div v-if="outcomeData.length">
+              <div v-for="o in outcomeData" :key="o.outcome" class="status-row">
+                <v-chip
+                  :color="outcomeChipColor(o.outcome)"
+                  size="small"
+                  variant="tonal"
+                  class="font-weight-medium mr-3"
+                  style="min-width: 110px; justify-content: center;"
+                >
+                  {{ o.outcome }}
+                </v-chip>
+                <div class="status-track">
+                  <div
+                    class="status-fill"
+                    :style="{ width: hBarWidth(o.count, maxOutcome) + '%', background: outcomeBarColor(o.outcome) }"
+                  ></div>
+                </div>
+                <div class="status-value">{{ o.count }}</div>
+              </div>
+            </div>
+            <div v-else class="text-center py-6 text-medium-emphasis">
+              No test outcomes recorded
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <!-- ============================================================ -->
+    <!-- NEW: TESTING TREND (tests + positivity)                      -->
+    <!-- ============================================================ -->
+    <v-row class="mb-2">
+      <v-col cols="12">
+        <v-card class="rounded-lg">
+          <v-card-title class="d-flex justify-space-between align-center py-3">
+            <span class="text-body-1 font-weight-medium">Testing Volume &amp; Positivity</span>
+            <span class="text-caption text-medium-emphasis">last 6 months</span>
+          </v-card-title>
+          <v-divider></v-divider>
+          <v-card-text>
+            <div v-if="testingTrend.length" class="bar-chart-vertical">
+              <div v-for="item in testingTrend" :key="item.month" class="vb-col">
+                <div class="vb-value">
+                  {{ item.tests }}
+                  <span class="text-caption text-medium-emphasis">({{ item.positivity_rate }}%)</span>
+                </div>
+                <div class="vb-track">
+                  <div
+                    class="vb-fill"
+                    :style="{ height: vBarHeight(item.tests, maxTests) + '%' }"
+                  ></div>
+                  <div
+                    class="vb-fill reactive-overlay"
+                    :style="{ height: vBarHeight(item.reactive, maxTests) + '%' }"
+                  ></div>
+                </div>
+                <div class="vb-label">{{ shortMonth(item.month) }}</div>
+              </div>
+            </div>
+            <div v-else class="text-center py-6 text-medium-emphasis">
+              No testing data
+            </div>
+            <div class="d-flex align-center mt-3" style="gap: 16px;">
+              <div class="d-flex align-center">
+                <span class="legend-swatch primary-swatch"></span>
+                <span class="text-caption text-medium-emphasis ml-2">Tests performed</span>
+              </div>
+              <div class="d-flex align-center">
+                <span class="legend-swatch error-swatch"></span>
+                <span class="text-caption text-medium-emphasis ml-2">Reactive</span>
+              </div>
+            </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
+    </v-row>
 
     <!-- ============================================================ -->
     <!-- SECONDARY KPIs — operational                                 -->
@@ -81,9 +231,7 @@
       </v-col>
     </v-row>
 
-    <!-- ============================================================ -->
-    <!-- ENROLLMENT + TRANSITION TRENDS                               -->
-    <!-- ============================================================ -->
+    <!-- ============ EXISTING CARDS (unchanged) ============ -->
     <v-row>
       <v-col cols="12" md="6">
         <v-card class="rounded-lg h-100">
@@ -140,9 +288,6 @@
       </v-col>
     </v-row>
 
-    <!-- ============================================================ -->
-    <!-- AGE DISTRIBUTION + POPULATION MIX                            -->
-    <!-- ============================================================ -->
     <v-row>
       <v-col cols="12" md="7">
         <v-card class="rounded-lg h-100">
@@ -233,9 +378,6 @@
       </v-col>
     </v-row>
 
-    <!-- ============================================================ -->
-    <!-- PATIENTS BY PURPOSE                                          -->
-    <!-- ============================================================ -->
     <v-row>
       <v-col cols="12">
         <v-card class="rounded-lg">
@@ -269,9 +411,6 @@
       </v-col>
     </v-row>
 
-    <!-- ============================================================ -->
-    <!-- APPOINTMENT TREND + STATUS                                   -->
-    <!-- ============================================================ -->
     <v-row>
       <v-col cols="12" md="7">
         <v-card class="rounded-lg h-100">
@@ -356,9 +495,6 @@
       </v-col>
     </v-row>
 
-    <!-- ============================================================ -->
-    <!-- QUEUE + USERS BY ROLE + QUICK ACTIONS                        -->
-    <!-- ============================================================ -->
     <v-row>
       <v-col cols="12" md="4">
         <v-card class="rounded-lg h-100">
@@ -469,10 +605,117 @@
               </template>
               <v-list-item-title class="text-body-2">Patient Registry</v-list-item-title>
             </v-list-item>
+            <!-- NEW: direct Reports shortcut -->
+            <v-list-item rounded="lg" @click="openReports">
+              <template v-slot:prepend>
+                <v-icon color="secondary" size="20">mdi-file-chart-outline</v-icon>
+              </template>
+              <v-list-item-title class="text-body-2">Testing Report</v-list-item-title>
+            </v-list-item>
           </v-list>
         </v-card>
       </v-col>
     </v-row>
+
+    <!-- ============================================================ -->
+    <!-- NEW: REPORTS DIALOG                                          -->
+    <!-- ============================================================ -->
+    <v-dialog v-model="reportsDialog.show" max-width="900" scrollable>
+      <v-card class="rounded-lg">
+        <v-card-title class="d-flex justify-space-between align-center py-3">
+          <span class="text-h6 font-weight-bold">HIV Testing Report</span>
+          <v-btn icon variant="text" @click="reportsDialog.show = false">
+            <v-icon>mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+        <v-divider></v-divider>
+        <v-card-text>
+          <v-row dense class="mb-3">
+            <v-col cols="12" sm="4">
+              <v-text-field
+                v-model="reportsDialog.from"
+                label="From"
+                type="date"
+                density="compact"
+                variant="outlined"
+                hide-details
+              />
+            </v-col>
+            <v-col cols="12" sm="4">
+              <v-text-field
+                v-model="reportsDialog.to"
+                label="To"
+                type="date"
+                density="compact"
+                variant="outlined"
+                hide-details
+              />
+            </v-col>
+            <v-col cols="12" sm="4" class="d-flex align-center">
+              <v-btn
+                color="primary"
+                variant="tonal"
+                :loading="reportsDialog.loading"
+                @click="loadReport"
+                class="mr-2 text-capitalize"
+              >
+                <v-icon left size="18">mdi-magnify</v-icon>Preview
+              </v-btn>
+              <v-btn
+                color="secondary"
+                variant="tonal"
+                :disabled="!reportsDialog.rows.length"
+                @click="downloadReport"
+                class="text-capitalize"
+              >
+                <v-icon left size="18">mdi-download</v-icon>CSV
+              </v-btn>
+            </v-col>
+          </v-row>
+
+          <v-alert
+            v-if="reportsDialog.summary"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mb-3"
+          >
+            <strong>{{ reportsDialog.summary.total }}</strong> results ·
+            Non-reactive: {{ reportsDialog.summary.non_reactive }} ·
+            Reactive: {{ reportsDialog.summary.reactive }} ·
+            Inconclusive: {{ reportsDialog.summary.inconclusive }} ·
+            Confirmed: {{ reportsDialog.summary.confirmed }} ·
+            Positivity: {{ reportsDialog.summary.positivity_rate }}%
+          </v-alert>
+
+          <v-data-table
+            :headers="reportHeaders"
+            :items="reportsDialog.rows"
+            :loading="reportsDialog.loading"
+            density="compact"
+            items-per-page="10"
+            class="elevation-0"
+          >
+            <template v-slot:item.confirmed="{ value }">
+              <v-chip v-if="value" size="x-small" :color="value === 'yes' ? 'success' : 'default'" variant="tonal">
+                {{ value }}
+              </v-chip>
+              <span v-else class="text-medium-emphasis">—</span>
+            </template>
+            <template v-slot:item.result="{ value }">
+              <v-chip size="x-small" variant="tonal" :color="outcomeChipColor(value)">
+                {{ value || '—' }}
+              </v-chip>
+            </template>
+            <template v-slot:no-data>
+              <div class="text-center py-6 text-medium-emphasis">
+                Pick a date range and click Preview
+              </div>
+            </template>
+          </v-data-table>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
 
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="3000" rounded>
       <v-icon left size="20" class="mr-2">{{ snackbar.icon }}</v-icon>
@@ -514,6 +757,11 @@ const stats = ref({
   encounters_this_month: 0,
   recently_active_patients_90d: 0,
   retention_rate_180d: 0,
+  // NEW
+  testing_outcomes: [],
+  testing_funnel: { screened: 0, reactive: 0, confirmed: 0, linked_to_care: 0, on_art: 0 },
+  testing_trend_6m: [],
+  total_tests_6m: 0,
 });
 
 const snackbar = ref({
@@ -533,11 +781,18 @@ const primaryKpis = computed(() => [
     hint: `${stats.value.newly_enrolled_30d || 0} new in 30d`,
   },
   {
-    key: 'active',
-    label: 'Active in 90d',
-    value: stats.value.recently_active_patients_90d || 0,
-    icon: 'mdi-account-clock-outline',
-    hint: `${pct(stats.value.recently_active_patients_90d, stats.value.total_patients)}% of registry`,
+    key: 'reactive',
+    label: 'Reactive (latest)',
+    value: stats.value.testing_funnel?.reactive || 0,
+    icon: 'mdi-virus-outline',
+    hint: `${stats.value.testing_funnel?.confirmed || 0} confirmed`,
+  },
+  {
+    key: 'linked',
+    label: 'Linked to Care',
+    value: stats.value.testing_funnel?.linked_to_care || 0,
+    icon: 'mdi-link-variant',
+    hint: `${stats.value.testing_funnel?.on_art || 0} on treatment`,
   },
   {
     key: 'retention',
@@ -559,13 +814,6 @@ const primaryKpis = computed(() => [
     value: stats.value.encounters_this_month || 0,
     icon: 'mdi-clipboard-pulse-outline',
     hint: 'Completed clinical encounters',
-  },
-  {
-    key: 'appts',
-    label: 'Appointments',
-    value: stats.value.total_appointments || 0,
-    icon: 'mdi-calendar-clock-outline',
-    hint: `${stats.value.completion_rate_30d || 0}% completed (30d)`,
   },
 ]);
 
@@ -602,47 +850,84 @@ const secondaryKpis = computed(() => [
   },
 ]);
 
-/* ------------------- Chart data ------------------- */
+/* ------------------- NEW: testing chart data ------------------- */
+const funnelRows = computed(() => {
+  const f = stats.value.testing_funnel || {};
+  const rows = [
+    { key: 'screened', label: 'Screened', count: f.screened || 0, color: 'rgb(var(--v-theme-primary))' },
+    { key: 'reactive', label: 'Reactive', count: f.reactive || 0, color: 'rgb(var(--v-theme-warning))' },
+    { key: 'confirmed', label: 'Confirmed', count: f.confirmed || 0, color: 'rgb(var(--v-theme-error))' },
+    { key: 'linked_to_care', label: 'Linked to care', count: f.linked_to_care || 0, color: 'rgb(var(--v-theme-success))' },
+    { key: 'on_art', label: 'On treatment', count: f.on_art || 0, color: 'rgb(var(--v-theme-info))' },
+  ];
+  return rows;
+});
+const maxFunnel = computed(() =>
+  Math.max(1, ...funnelRows.value.map((r) => r.count))
+);
+
+const outcomeData = computed(() =>
+  (stats.value.testing_outcomes || []).filter((d) => d.count > 0)
+);
+const maxOutcome = computed(() =>
+  Math.max(1, ...outcomeData.value.map((d) => d.count))
+);
+
+const testingTrend = computed(() => stats.value.testing_trend_6m || []);
+const maxTests = computed(() =>
+  Math.max(1, ...testingTrend.value.map((d) => d.tests))
+);
+
+const outcomeChipColor = (outcome) => {
+  const o = String(outcome || '').toLowerCase();
+  if (o === 'reactive') return 'error';
+  if (o === 'non-reactive' || o === 'nonreactive') return 'success';
+  if (o === 'inconclusive' || o === 'indeterminate') return 'warning';
+  return 'default';
+};
+const outcomeBarColor = (outcome) => {
+  const o = String(outcome || '').toLowerCase();
+  if (o === 'reactive') return 'rgb(var(--v-theme-error))';
+  if (o === 'non-reactive' || o === 'nonreactive') return 'rgb(var(--v-theme-success))';
+  if (o === 'inconclusive' || o === 'indeterminate') return 'rgb(var(--v-theme-warning))';
+  return 'rgb(var(--v-theme-primary))';
+};
+
+/* ------------------- Existing chart data ------------------- */
 const ageData = computed(() =>
   (stats.value.age_distribution || []).filter((d) => d.count > 0)
 );
 const maxAgeCount = computed(() =>
   Math.max(1, ...ageData.value.map((d) => d.count))
 );
-
 const genderData = computed(() =>
   (stats.value.gender_distribution || []).filter((d) => d.count > 0)
 );
 const maxGender = computed(() =>
   Math.max(1, ...genderData.value.map((d) => d.count))
 );
-
 const purposeData = computed(() =>
   (stats.value.purpose_distribution || []).filter((d) => d.count > 0)
 );
 const maxPurpose = computed(() =>
   Math.max(1, ...purposeData.value.map((d) => d.count))
 );
-
 const statusData = computed(() =>
   (stats.value.appointments_by_status || []).filter((d) => d.count > 0)
 );
 const maxStatusCount = computed(() =>
   Math.max(1, ...statusData.value.map((d) => d.count))
 );
-
 const roleData = computed(() =>
   (stats.value.users_by_role || []).filter((d) => d.count > 0)
 );
 const maxRoleCount = computed(() =>
   Math.max(1, ...roleData.value.map((d) => d.count))
 );
-
 const enrollTrend = computed(() => stats.value.enrollment_trend || []);
 const maxEnroll = computed(() =>
   Math.max(1, ...enrollTrend.value.map((d) => d.count))
 );
-
 const transitionTrend = computed(() => stats.value.transition_trend || []);
 const maxTransition = computed(() =>
   Math.max(1, ...transitionTrend.value.map((d) => d.count))
@@ -654,7 +939,6 @@ const trendWidth = 600;
 const trendHeight = 180;
 const trendPadX = 24;
 const trendPadY = 16;
-
 const trendPoints = computed(() => {
   const data = trendData.value;
   if (!data.length) return [];
@@ -667,11 +951,9 @@ const trendPoints = computed(() => {
     return { x, y, count: d.count, date: d.date };
   });
 });
-
 const trendLinePoints = computed(() =>
   trendPoints.value.map((p) => `${p.x},${p.y}`).join(' ')
 );
-
 const trendAreaPoints = computed(() => {
   const pts = trendPoints.value;
   if (!pts.length) return '';
@@ -686,23 +968,19 @@ const hBarWidth = (count, max) => {
   if (!count) return 0;
   return Math.max(4, Math.round((count / max) * 100));
 };
-
 const vBarHeight = (count, max) => {
   if (!count) return 2;
   return Math.max(4, Math.round((count / max) * 100));
 };
-
 const pct = (part, total) => {
   if (!total) return 0;
   return Math.round((part / total) * 1000) / 10;
 };
-
 const shortDate = (iso) => {
   if (!iso) return '';
   const d = new Date(iso + 'T00:00:00');
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
-
 const shortMonth = (ym) => {
   if (!ym) return '';
   const [y, m] = ym.split('-');
@@ -710,7 +988,6 @@ const shortMonth = (ym) => {
   return d.toLocaleDateString('en-US', { month: 'short' });
 };
 
-/* ------------------- Chip colors (Vuetify theme) ------------------- */
 const statusChipColor = (status) => {
   const map = {
     pending: 'info',
@@ -722,7 +999,6 @@ const statusChipColor = (status) => {
   };
   return map[status] || 'primary';
 };
-
 const roleChipColor = (role) => {
   const map = { admin: 'error', staff: 'primary', patient: 'success' };
   return map[role] || 'default';
@@ -743,7 +1019,7 @@ const showSnackbar = (message, color = 'success') => {
   };
 };
 
-/* ------------------- Data ------------------- */
+/* ------------------- Data loading ------------------- */
 const loadStats = async () => {
   loading.value = true;
   try {
@@ -762,267 +1038,149 @@ const refreshStats = async () => {
   showSnackbar('Statistics refreshed');
 };
 
+/* ------------------- NEW: Reports dialog ------------------- */
+const today = new Date();
+const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+const isoDate = (d) => d.toISOString().split('T')[0];
+
+const reportsDialog = ref({
+  show: false,
+  from: isoDate(thirtyDaysAgo),
+  to: isoDate(today),
+  loading: false,
+  rows: [],
+  summary: null,
+});
+
+const reportHeaders = [
+  { title: 'Date', key: 'occurred_at' },
+  { title: 'Patient', key: 'patient_code' },
+  { title: 'Test', key: 'test_type' },
+  { title: 'Specimen', key: 'specimen' },
+  { title: 'Result', key: 'result' },
+  { title: 'Confirmed', key: 'confirmed' },
+  { title: 'Staff', key: 'staff' },
+];
+
+const openReports = () => {
+  reportsDialog.value.show = true;
+  if (!reportsDialog.value.rows.length) {
+    loadReport();
+  }
+};
+
+const loadReport = async () => {
+  reportsDialog.value.loading = true;
+  try {
+    const { from, to } = reportsDialog.value;
+    const { data } = await api.get('/admin/reports/testing', {
+      params: { from, to, format: 'json' },
+    });
+    reportsDialog.value.rows = data.rows.map((r) => ({
+      ...r,
+      occurred_at: r.occurred_at
+        ? new Date(r.occurred_at).toLocaleDateString('en-US')
+        : '',
+    }));
+    reportsDialog.value.summary = data.summary;
+  } catch (error) {
+    console.error('Failed to load report:', error);
+    showSnackbar('Failed to load testing report', 'error');
+  } finally {
+    reportsDialog.value.loading = false;
+  }
+};
+
+const downloadReport = async () => {
+  try {
+    const { from, to } = reportsDialog.value;
+    const response = await api.get('/admin/reports/testing', {
+      params: { from, to, format: 'csv' },
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute(
+      'download',
+      `testing-report-${from}-to-${to}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    showSnackbar('Report downloaded');
+  } catch (error) {
+    console.error('Failed to download report:', error);
+    showSnackbar('Failed to download report', 'error');
+  }
+};
+
 onMounted(loadStats);
 </script>
 
 <style scoped>
-.h-100 {
-  height: 100%;
-}
+.h-100 { height: 100%; }
+.kpi-tile { padding: 8px 4px; }
 
-/* KPI tile inside the top card — no borders, just spacing */
-.kpi-tile {
-  padding: 8px 4px;
-}
+.hbar-chart { display: flex; flex-direction: column; gap: 10px; }
+.hbar-row { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 10px; }
+.hbar-label { font-size: 13px; color: rgba(var(--v-theme-on-surface), 0.7); }
+.hbar-track { height: 14px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 7px; overflow: hidden; }
+.hbar-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 7px; transition: width 0.35s ease; }
+.hbar-value { font-size: 13px; font-weight: 600; text-align: right; }
 
-/* Horizontal bar chart */
-.hbar-chart {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.hbar-row {
-  display: grid;
-  grid-template-columns: 60px 1fr 40px;
-  align-items: center;
-  gap: 10px;
-}
-.hbar-label {
-  font-size: 13px;
-  color: rgba(var(--v-theme-on-surface), 0.7);
-}
-.hbar-track {
-  height: 14px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
-  border-radius: 7px;
-  overflow: hidden;
-}
-.hbar-fill {
-  height: 100%;
-  background: rgb(var(--v-theme-primary));
-  border-radius: 7px;
-  transition: width 0.35s ease;
-}
-.hbar-value {
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-}
+.bar-chart-vertical { display: flex; align-items: flex-end; justify-content: space-around; gap: 8px; height: 180px; }
+.vb-col { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; }
+.vb-value { font-size: 12px; font-weight: 600; margin-bottom: 4px; text-align: center; }
+.vb-track { flex: 1; width: 100%; max-width: 40px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; position: relative; }
+.vb-fill { width: 100%; background: rgb(var(--v-theme-primary)); border-radius: 6px 6px 0 0; transition: height 0.35s ease; }
+.vb-fill.secondary { background: rgb(var(--v-theme-secondary)); }
+/* NEW: reactive overlay sits on top of the tests bar in testing trend */
+.vb-fill.reactive-overlay { position: absolute; bottom: 0; left: 0; background: rgb(var(--v-theme-error)); opacity: 0.85; }
+.vb-label { font-size: 11px; color: rgba(var(--v-theme-on-surface), 0.6); margin-top: 6px; }
 
-/* Vertical bar chart */
-.bar-chart-vertical {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  gap: 8px;
-  height: 180px;
-}
-.vb-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: 1;
-  height: 100%;
-}
-.vb-value {
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-.vb-track {
-  flex: 1;
-  width: 100%;
-  max-width: 40px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
-  border-radius: 6px;
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-}
-.vb-fill {
-  width: 100%;
-  background: rgb(var(--v-theme-primary));
-  border-radius: 6px 6px 0 0;
-  transition: height 0.35s ease;
-}
-.vb-fill.secondary {
-  background: rgb(var(--v-theme-secondary));
-}
-.vb-label {
-  font-size: 11px;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  margin-top: 6px;
-}
+.legend-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.primary-swatch { background: rgb(var(--v-theme-primary)); }
+.error-swatch { background: rgb(var(--v-theme-error)); }
 
-/* Population mix */
-.mix-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  text-align: center;
-}
-.mix-item {
-  padding: 8px;
-  border-radius: 8px;
-  background: rgba(var(--v-theme-on-surface), 0.03);
-}
+.mix-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: center; }
+.mix-item { padding: 8px; border-radius: 8px; background: rgba(var(--v-theme-on-surface), 0.03); }
 
-/* Gender list */
-.gender-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.gender-item {
-  display: grid;
-  grid-template-columns: 70px 1fr 40px;
-  align-items: center;
-  gap: 10px;
-}
-.gender-label {
-  font-size: 13px;
-  color: rgba(var(--v-theme-on-surface), 0.7);
-}
-.gender-track {
-  height: 10px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
-  border-radius: 5px;
-  overflow: hidden;
-}
-.gender-fill {
-  height: 100%;
-  background: rgb(var(--v-theme-primary));
-  border-radius: 5px;
-  transition: width 0.35s ease;
-}
-.gender-value {
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-}
+.gender-list { display: flex; flex-direction: column; gap: 8px; }
+.gender-item { display: grid; grid-template-columns: 70px 1fr 40px; align-items: center; gap: 10px; }
+.gender-label { font-size: 13px; color: rgba(var(--v-theme-on-surface), 0.7); }
+.gender-track { height: 10px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 5px; overflow: hidden; }
+.gender-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 5px; transition: width 0.35s ease; }
+.gender-value { font-size: 13px; font-weight: 600; text-align: right; }
 
-/* Purpose grid */
-.purpose-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.purpose-row {
-  display: grid;
-  grid-template-columns: 200px 1fr 40px;
-  align-items: center;
-  gap: 12px;
-}
-.purpose-label {
-  font-size: 13px;
-  color: rgba(var(--v-theme-on-surface), 0.75);
-}
-.purpose-track {
-  height: 14px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
-  border-radius: 7px;
-  overflow: hidden;
-}
-.purpose-fill {
-  height: 100%;
-  background: rgb(var(--v-theme-primary));
-  border-radius: 7px;
-  transition: width 0.35s ease;
-}
-.purpose-value {
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-}
+.purpose-grid { display: flex; flex-direction: column; gap: 10px; }
+.purpose-row { display: grid; grid-template-columns: 200px 1fr 40px; align-items: center; gap: 12px; }
+.purpose-label { font-size: 13px; color: rgba(var(--v-theme-on-surface), 0.75); }
+.purpose-track { height: 14px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 7px; overflow: hidden; }
+.purpose-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 7px; transition: width 0.35s ease; }
+.purpose-value { font-size: 13px; font-weight: 600; text-align: right; }
 
-/* Line chart — colors pulled from theme variables */
-.line-chart {
-  width: 100%;
-}
-.trend-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-.trend-grid {
-  stroke: rgba(var(--v-theme-on-surface), 0.08);
-  stroke-width: 1;
-}
-.trend-area {
-  fill: rgba(var(--v-theme-primary), 0.08);
-}
-.trend-line {
-  fill: none;
-  stroke: rgb(var(--v-theme-primary));
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.trend-dot {
-  fill: rgb(var(--v-theme-primary));
-}
-.trend-x-labels {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 12px 0;
-}
-.trend-x-label {
-  font-size: 10px;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  text-align: center;
-  flex: 1;
-}
-.trend-x-label.muted {
-  opacity: 0.5;
-}
+.line-chart { width: 100%; }
+.trend-svg { width: 100%; height: auto; display: block; }
+.trend-grid { stroke: rgba(var(--v-theme-on-surface), 0.08); stroke-width: 1; }
+.trend-area { fill: rgba(var(--v-theme-primary), 0.08); }
+.trend-line { fill: none; stroke: rgb(var(--v-theme-primary)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-dot { fill: rgb(var(--v-theme-primary)); }
+.trend-x-labels { display: flex; justify-content: space-between; padding: 4px 12px 0; }
+.trend-x-label { font-size: 10px; color: rgba(var(--v-theme-on-surface), 0.6); text-align: center; flex: 1; }
+.trend-x-label.muted { opacity: 0.5; }
 
-/* Status / role bars */
-.status-row {
-  display: flex;
-  align-items: center;
-  margin-bottom: 10px;
-}
-.status-track {
-  flex: 1;
-  height: 10px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
-  border-radius: 5px;
-  overflow: hidden;
-  margin: 0 10px;
-}
-.status-fill {
-  height: 100%;
-  background: rgb(var(--v-theme-primary));
-  border-radius: 5px;
-  transition: width 0.35s ease;
-}
-.status-value {
-  font-size: 13px;
-  font-weight: 600;
-  min-width: 32px;
-  text-align: right;
-}
+.status-row { display: flex; align-items: center; margin-bottom: 10px; }
+.status-track { flex: 1; height: 10px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 5px; overflow: hidden; margin: 0 10px; }
+.status-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 5px; transition: width 0.35s ease; }
+.status-value { font-size: 13px; font-weight: 600; min-width: 32px; text-align: right; }
 
-/* Queue grid */
-.queue-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-.queue-item {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: rgba(var(--v-theme-on-surface), 0.03);
-}
+.queue-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.queue-item { padding: 10px 12px; border-radius: 8px; background: rgba(var(--v-theme-on-surface), 0.03); }
 
-:deep(.v-list-item) {
-  border-radius: 8px;
-}
-:deep(.v-list-item:hover) {
-  background: rgba(var(--v-theme-primary), 0.06);
-}
+:deep(.v-list-item) { border-radius: 8px; }
+:deep(.v-list-item:hover) { background: rgba(var(--v-theme-primary), 0.06); }
 
-.text-capitalize {
-  text-transform: capitalize;
-}
+.text-capitalize { text-transform: capitalize; }
 </style>
