@@ -15,24 +15,12 @@
           </div>
           <div class="d-flex gap-2">
             <!-- NEW: Reports button -->
-            <v-btn
-              color="secondary"
-              variant="tonal"
-              rounded
-              class="text-capitalize"
-              @click="openReports"
-            >
+            <v-btn color="secondary" variant="tonal" rounded class="text-capitalize" @click="openReports">
               <v-icon left size="18">mdi-file-chart-outline</v-icon>
               Reports
             </v-btn>
-            <v-btn
-              color="primary"
-              variant="tonal"
-              rounded
-              :loading="loading"
-              class="text-capitalize"
-              @click="refreshStats"
-            >
+            <v-btn color="primary" variant="tonal" rounded :loading="loading" class="text-capitalize"
+              @click="refreshStats">
               <v-icon left size="18">mdi-refresh</v-icon>
               Refresh
             </v-btn>
@@ -42,11 +30,7 @@
         <v-divider class="mb-4"></v-divider>
 
         <v-row dense>
-          <v-col
-            v-for="kpi in primaryKpis"
-            :key="kpi.key"
-            cols="12" sm="6" md="4" lg="2"
-          >
+          <v-col v-for="kpi in primaryKpis" :key="kpi.key" cols="12" sm="6" md="4" lg="2">
             <div class="kpi-tile">
               <div class="d-flex align-center mb-1">
                 <v-icon size="18" class="mr-2 text-medium-emphasis">
@@ -67,7 +51,7 @@
     </v-card>
 
     <!-- ============================================================ -->
-    <!-- NEW: HIV TESTING CASCADE + OUTCOMES                          -->
+    <!-- HIV TESTING CASCADE + OUTCOMES                               -->
     <!-- ============================================================ -->
     <v-row class="mb-2">
       <v-col cols="12" md="7">
@@ -78,14 +62,21 @@
           </v-card-title>
           <v-divider></v-divider>
           <v-card-text>
+            <v-alert
+              v-if="cascadeWarning"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              class="mb-3"
+            >
+              {{ cascadeWarning }}
+            </v-alert>
             <div v-if="funnelRows.length" class="hbar-chart">
               <div v-for="item in funnelRows" :key="item.key" class="hbar-row">
                 <div class="hbar-label">{{ item.label }}</div>
                 <div class="hbar-track">
-                  <div
-                    class="hbar-fill"
-                    :style="{ width: hBarWidth(item.count, maxFunnel) + '%', background: item.color }"
-                  ></div>
+                  <div class="hbar-fill"
+                    :style="{ width: hBarWidth(item.count, maxFunnel) + '%', background: item.color }"></div>
                 </div>
                 <div class="hbar-value">{{ item.count }}</div>
               </div>
@@ -130,20 +121,14 @@
           <v-card-text>
             <div v-if="outcomeData.length">
               <div v-for="o in outcomeData" :key="o.outcome" class="status-row">
-                <v-chip
-                  :color="outcomeChipColor(o.outcome)"
-                  size="small"
-                  variant="tonal"
-                  class="font-weight-medium mr-3"
-                  style="min-width: 110px; justify-content: center;"
-                >
+                <v-chip :color="outcomeChipColor(o.outcome)" size="small" variant="tonal"
+                  class="font-weight-medium mr-3" style="min-width: 110px; justify-content: center;">
                   {{ o.outcome }}
                 </v-chip>
                 <div class="status-track">
-                  <div
-                    class="status-fill"
-                    :style="{ width: hBarWidth(o.count, maxOutcome) + '%', background: outcomeBarColor(o.outcome) }"
-                  ></div>
+                  <div class="status-fill"
+                    :style="{ width: hBarWidth(o.count, maxOutcome) + '%', background: outcomeBarColor(o.outcome) }">
+                  </div>
                 </div>
                 <div class="status-value">{{ o.count }}</div>
               </div>
@@ -157,7 +142,7 @@
     </v-row>
 
     <!-- ============================================================ -->
-    <!-- NEW: TESTING TREND (tests + positivity)                      -->
+    <!-- TESTING TREND (tests + positivity)                           -->
     <!-- ============================================================ -->
     <v-row class="mb-2">
       <v-col cols="12">
@@ -175,14 +160,9 @@
                   <span class="text-caption text-medium-emphasis">({{ item.positivity_rate }}%)</span>
                 </div>
                 <div class="vb-track">
-                  <div
-                    class="vb-fill"
-                    :style="{ height: vBarHeight(item.tests, maxTests) + '%' }"
-                  ></div>
-                  <div
-                    class="vb-fill reactive-overlay"
-                    :style="{ height: vBarHeight(item.reactive, maxTests) + '%' }"
-                  ></div>
+                  <div class="vb-fill" :style="{ height: vBarHeight(item.tests, maxTests) + '%' }"></div>
+                  <div class="vb-fill reactive-overlay" :style="{ height: vBarHeight(item.reactive, maxTests) + '%' }">
+                  </div>
                 </div>
                 <div class="vb-label">{{ shortMonth(item.month) }}</div>
               </div>
@@ -209,11 +189,7 @@
     <!-- SECONDARY KPIs — operational                                 -->
     <!-- ============================================================ -->
     <v-row class="mb-2" dense>
-      <v-col
-        v-for="kpi in secondaryKpis"
-        :key="kpi.key"
-        cols="12" sm="6" md="3"
-      >
+      <v-col v-for="kpi in secondaryKpis" :key="kpi.key" cols="12" sm="6" md="3">
         <v-card class="rounded-lg h-100">
           <v-card-text class="pa-4">
             <div class="d-flex align-center mb-1">
@@ -245,10 +221,7 @@
               <div v-for="item in enrollTrend" :key="item.month" class="vb-col">
                 <div class="vb-value">{{ item.count }}</div>
                 <div class="vb-track">
-                  <div
-                    class="vb-fill"
-                    :style="{ height: vBarHeight(item.count, maxEnroll) + '%' }"
-                  ></div>
+                  <div class="vb-fill" :style="{ height: vBarHeight(item.count, maxEnroll) + '%' }"></div>
                 </div>
                 <div class="vb-label">{{ shortMonth(item.month) }}</div>
               </div>
@@ -272,10 +245,7 @@
               <div v-for="item in transitionTrend" :key="item.month" class="vb-col">
                 <div class="vb-value">{{ item.count }}</div>
                 <div class="vb-track">
-                  <div
-                    class="vb-fill secondary"
-                    :style="{ height: vBarHeight(item.count, maxTransition) + '%' }"
-                  ></div>
+                  <div class="vb-fill secondary" :style="{ height: vBarHeight(item.count, maxTransition) + '%' }"></div>
                 </div>
                 <div class="vb-label">{{ shortMonth(item.month) }}</div>
               </div>
@@ -303,10 +273,7 @@
               <div v-for="item in ageData" :key="item.range" class="hbar-row">
                 <div class="hbar-label">{{ item.range }}</div>
                 <div class="hbar-track">
-                  <div
-                    class="hbar-fill"
-                    :style="{ width: hBarWidth(item.count, maxAgeCount) + '%' }"
-                  ></div>
+                  <div class="hbar-fill" :style="{ width: hBarWidth(item.count, maxAgeCount) + '%' }"></div>
                 </div>
                 <div class="hbar-value">{{ item.count }}</div>
               </div>
@@ -362,10 +329,7 @@
               <div v-for="g in genderData" :key="g.gender" class="gender-item">
                 <span class="gender-label">{{ g.gender }}</span>
                 <div class="gender-track">
-                  <div
-                    class="gender-fill"
-                    :style="{ width: hBarWidth(g.count, maxGender) + '%' }"
-                  ></div>
+                  <div class="gender-fill" :style="{ width: hBarWidth(g.count, maxGender) + '%' }"></div>
                 </div>
                 <span class="gender-value">{{ g.count }}</span>
               </div>
@@ -395,10 +359,7 @@
                   {{ p.purpose }}
                 </div>
                 <div class="purpose-track">
-                  <div
-                    class="purpose-fill"
-                    :style="{ width: hBarWidth(p.count, maxPurpose) + '%' }"
-                  ></div>
+                  <div class="purpose-fill" :style="{ width: hBarWidth(p.count, maxPurpose) + '%' }"></div>
                 </div>
                 <div class="purpose-value">{{ p.count }}</div>
               </div>
@@ -422,33 +383,15 @@
           <v-card-text>
             <div v-if="trendData.length" class="line-chart">
               <svg :viewBox="`0 0 ${trendWidth} ${trendHeight}`" class="trend-svg">
-                <line
-                  v-for="g in 4"
-                  :key="'g' + g"
-                  :x1="0"
-                  :x2="trendWidth"
-                  :y1="(trendHeight - 20) * (g / 4) + 10"
-                  :y2="(trendHeight - 20) * (g / 4) + 10"
-                  class="trend-grid"
-                />
+                <line v-for="g in 4" :key="'g' + g" :x1="0" :x2="trendWidth" :y1="(trendHeight - 20) * (g / 4) + 10"
+                  :y2="(trendHeight - 20) * (g / 4) + 10" class="trend-grid" />
                 <polygon :points="trendAreaPoints" class="trend-area" />
                 <polyline :points="trendLinePoints" class="trend-line" />
-                <circle
-                  v-for="(p, i) in trendPoints"
-                  :key="'d' + i"
-                  :cx="p.x"
-                  :cy="p.y"
-                  r="2.5"
-                  class="trend-dot"
-                />
+                <circle v-for="(p, i) in trendPoints" :key="'d' + i" :cx="p.x" :cy="p.y" r="2.5" class="trend-dot" />
               </svg>
               <div class="trend-x-labels">
-                <span
-                  v-for="(item, i) in trendData"
-                  :key="item.date"
-                  class="trend-x-label"
-                  :class="{ muted: i % 2 !== 0 }"
-                >
+                <span v-for="(item, i) in trendData" :key="item.date" class="trend-x-label"
+                  :class="{ muted: i % 2 !== 0 }">
                   {{ shortDate(item.date) }}
                 </span>
               </div>
@@ -469,20 +412,12 @@
           <v-card-text>
             <div v-if="statusData.length">
               <div v-for="s in statusData" :key="s.status" class="status-row">
-                <v-chip
-                  :color="statusChipColor(s.status)"
-                  size="small"
-                  variant="tonal"
-                  class="font-weight-medium mr-3 text-capitalize"
-                  style="min-width: 90px; justify-content: center;"
-                >
+                <v-chip :color="statusChipColor(s.status)" size="small" variant="tonal"
+                  class="font-weight-medium mr-3 text-capitalize" style="min-width: 90px; justify-content: center;">
                   {{ s.status }}
                 </v-chip>
                 <div class="status-track">
-                  <div
-                    class="status-fill"
-                    :style="{ width: hBarWidth(s.count, maxStatusCount) + '%' }"
-                  ></div>
+                  <div class="status-fill" :style="{ width: hBarWidth(s.count, maxStatusCount) + '%' }"></div>
                 </div>
                 <div class="status-value">{{ s.count }}</div>
               </div>
@@ -549,20 +484,12 @@
           <v-card-text>
             <div v-if="roleData.length">
               <div v-for="r in roleData" :key="r.role" class="status-row">
-                <v-chip
-                  :color="roleChipColor(r.role)"
-                  size="small"
-                  variant="tonal"
-                  class="font-weight-medium mr-3 text-capitalize"
-                  style="min-width: 90px; justify-content: center;"
-                >
+                <v-chip :color="roleChipColor(r.role)" size="small" variant="tonal"
+                  class="font-weight-medium mr-3 text-capitalize" style="min-width: 90px; justify-content: center;">
                   {{ r.role }}
                 </v-chip>
                 <div class="status-track">
-                  <div
-                    class="status-fill"
-                    :style="{ width: hBarWidth(r.count, maxRoleCount) + '%' }"
-                  ></div>
+                  <div class="status-fill" :style="{ width: hBarWidth(r.count, maxRoleCount) + '%' }"></div>
                 </div>
                 <div class="status-value">{{ r.count }}</div>
               </div>
@@ -618,9 +545,9 @@
     </v-row>
 
     <!-- ============================================================ -->
-    <!-- NEW: REPORTS DIALOG                                          -->
+    <!-- REPORTS DIALOG                                               -->
     <!-- ============================================================ -->
-    <v-dialog v-model="reportsDialog.show" max-width="900" scrollable>
+    <v-dialog v-model="reportsDialog.show" max-width="1000" scrollable>
       <v-card class="rounded-lg">
         <v-card-title class="d-flex justify-space-between align-center py-3">
           <span class="text-h6 font-weight-bold">HIV Testing Report</span>
@@ -630,8 +557,9 @@
         </v-card-title>
         <v-divider></v-divider>
         <v-card-text>
+          <!-- Row 1: dates + filters -->
           <v-row dense class="mb-3">
-            <v-col cols="12" sm="4">
+            <v-col cols="12" sm="6" md="3">
               <v-text-field
                 v-model="reportsDialog.from"
                 label="From"
@@ -639,9 +567,10 @@
                 density="compact"
                 variant="outlined"
                 hide-details
+                @update:model-value="reportsDialog.preset = 'custom'"
               />
             </v-col>
-            <v-col cols="12" sm="4">
+            <v-col cols="12" sm="6" md="3">
               <v-text-field
                 v-model="reportsDialog.to"
                 label="To"
@@ -649,15 +578,72 @@
                 density="compact"
                 variant="outlined"
                 hide-details
+                @update:model-value="reportsDialog.preset = 'custom'"
               />
             </v-col>
-            <v-col cols="12" sm="4" class="d-flex align-center">
+            <v-col cols="12" sm="6" md="3">
+              <v-select
+                v-model="reportsDialog.transactionType"
+                :items="reportsDialog.filterOptions.transaction_types"
+                item-title="name"
+                item-value="id"
+                label="Type"
+                density="compact"
+                variant="outlined"
+                hide-details
+                clearable
+              />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+              <v-select
+                v-model="reportsDialog.staff"
+                :items="reportsDialog.filterOptions.staff"
+                item-title="name"
+                item-value="id"
+                label="Staff"
+                density="compact"
+                variant="outlined"
+                hide-details
+                clearable
+              />
+            </v-col>
+          </v-row>
+
+          <!-- Row 2: presets + actions -->
+          <v-row dense class="mb-3">
+            <v-col cols="12" class="d-flex flex-wrap align-center" style="gap: 8px;">
+              <v-btn-group density="compact" variant="outlined" divided>
+                <v-btn
+                  :variant="reportsDialog.preset === 'today' ? 'flat' : 'outlined'"
+                  color="primary"
+                  @click="applyPreset('today')"
+                >
+                  Today
+                </v-btn>
+                <v-btn
+                  :variant="reportsDialog.preset === 'week' ? 'flat' : 'outlined'"
+                  color="primary"
+                  @click="applyPreset('week')"
+                >
+                  This week
+                </v-btn>
+                <v-btn
+                  :variant="reportsDialog.preset === 'month' ? 'flat' : 'outlined'"
+                  color="primary"
+                  @click="applyPreset('month')"
+                >
+                  This month
+                </v-btn>
+              </v-btn-group>
+
+              <v-spacer />
+
               <v-btn
                 color="primary"
                 variant="tonal"
                 :loading="reportsDialog.loading"
                 @click="loadReport"
-                class="mr-2 text-capitalize"
+                class="text-capitalize"
               >
                 <v-icon left size="18">mdi-magnify</v-icon>Preview
               </v-btn>
@@ -673,13 +659,7 @@
             </v-col>
           </v-row>
 
-          <v-alert
-            v-if="reportsDialog.summary"
-            type="info"
-            variant="tonal"
-            density="compact"
-            class="mb-3"
-          >
+          <v-alert v-if="reportsDialog.summary" type="info" variant="tonal" density="compact" class="mb-3">
             <strong>{{ reportsDialog.summary.total }}</strong> results ·
             Non-reactive: {{ reportsDialog.summary.non_reactive }} ·
             Reactive: {{ reportsDialog.summary.reactive }} ·
@@ -688,26 +668,28 @@
             Positivity: {{ reportsDialog.summary.positivity_rate }}%
           </v-alert>
 
-          <v-data-table
-            :headers="reportHeaders"
-            :items="reportsDialog.rows"
-            :loading="reportsDialog.loading"
-            density="compact"
-            items-per-page="10"
-            class="elevation-0"
-          >
-            <template v-slot:item.confirmed="{ value }">
-              <v-chip v-if="value" size="x-small" :color="value === 'yes' ? 'success' : 'default'" variant="tonal">
-                {{ value }}
-              </v-chip>
+          <v-data-table :headers="reportHeaders" :items="reportsDialog.rows" :loading="reportsDialog.loading"
+            density="compact" items-per-page="10" class="elevation-0">
+            <template #item.occurred_at="{ value }">
+              <span class="text-caption">{{ value || '—' }}</span>
+            </template>
+            <template #item.patient_code="{ value }">
+              <span class="text-caption font-monospace">{{ value || '—' }}</span>
+            </template>
+            <template #item.transaction_type="{ value }">
+              <v-chip v-if="value" size="x-small" variant="tonal" color="primary">{{ value }}</v-chip>
               <span v-else class="text-medium-emphasis">—</span>
             </template>
-            <template v-slot:item.result="{ value }">
-              <v-chip size="x-small" variant="tonal" :color="outcomeChipColor(value)">
-                {{ value || '—' }}
-              </v-chip>
+            <template #item.staff="{ value }">
+              <span class="text-caption">{{ value || '—' }}</span>
             </template>
-            <template v-slot:no-data>
+
+            <!-- Dynamic schema columns: one slot per field key -->
+            <template v-for="col in reportsDialog.columns" :key="col.key" #[`item.data.${col.key}`]="{ value }">
+              <ReportCell :value="value" :type="col.type" :options="col.options" />
+            </template>
+
+            <template #no-data>
               <div class="text-center py-6 text-medium-emphasis">
                 Pick a date range and click Preview
               </div>
@@ -727,6 +709,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/authStore';
+import ReportCell from '@/components/reports/ReportCell.vue';
 import api from '@/plugins/axios';
 
 const authStore = useAuthStore();
@@ -762,6 +745,7 @@ const stats = ref({
   testing_funnel: { screened: 0, reactive: 0, confirmed: 0, linked_to_care: 0, on_art: 0 },
   testing_trend_6m: [],
   total_tests_6m: 0,
+  on_art_active: 0,
 });
 
 const snackbar = ref({
@@ -792,7 +776,14 @@ const primaryKpis = computed(() => [
     label: 'Linked to Care',
     value: stats.value.testing_funnel?.linked_to_care || 0,
     icon: 'mdi-link-variant',
-    hint: `${stats.value.testing_funnel?.on_art || 0} on treatment`,
+    hint: `${stats.value.testing_funnel?.on_art || 0} initiated ART`,
+  },
+  {
+    key: 'on_art_active',
+    label: 'On ART (active)',
+    value: stats.value.on_art_active || 0,
+    icon: 'mdi-pill',
+    hint: 'Clinic-wide, currently on treatment',
   },
   {
     key: 'retention',
@@ -807,13 +798,6 @@ const primaryKpis = computed(() => [
     value: `${stats.value.no_show_rate_30d || 0}%`,
     icon: 'mdi-calendar-remove-outline',
     hint: 'Of scheduled appts',
-  },
-  {
-    key: 'encounters',
-    label: 'Encounters (month)',
-    value: stats.value.encounters_this_month || 0,
-    icon: 'mdi-clipboard-pulse-outline',
-    hint: 'Completed clinical encounters',
   },
 ]);
 
@@ -850,17 +834,16 @@ const secondaryKpis = computed(() => [
   },
 ]);
 
-/* ------------------- NEW: testing chart data ------------------- */
+/* ------------------- Testing chart data ------------------- */
 const funnelRows = computed(() => {
   const f = stats.value.testing_funnel || {};
-  const rows = [
+  return [
     { key: 'screened', label: 'Screened', count: f.screened || 0, color: 'rgb(var(--v-theme-primary))' },
     { key: 'reactive', label: 'Reactive', count: f.reactive || 0, color: 'rgb(var(--v-theme-warning))' },
     { key: 'confirmed', label: 'Confirmed', count: f.confirmed || 0, color: 'rgb(var(--v-theme-error))' },
     { key: 'linked_to_care', label: 'Linked to care', count: f.linked_to_care || 0, color: 'rgb(var(--v-theme-success))' },
-    { key: 'on_art', label: 'On treatment', count: f.on_art || 0, color: 'rgb(var(--v-theme-info))' },
+    { key: 'on_art', label: 'Initiated ART', count: f.on_art || 0, color: 'rgb(var(--v-theme-info))' },
   ];
-  return rows;
 });
 const maxFunnel = computed(() =>
   Math.max(1, ...funnelRows.value.map((r) => r.count))
@@ -973,8 +956,9 @@ const vBarHeight = (count, max) => {
   return Math.max(4, Math.round((count / max) * 100));
 };
 const pct = (part, total) => {
-  if (!total) return 0;
-  return Math.round((part / total) * 1000) / 10;
+  if (!total || total <= 0) return 0;
+  const v = (part / total) * 100;
+  return Math.round(Math.min(100, v) * 10) / 10;
 };
 const shortDate = (iso) => {
   if (!iso) return '';
@@ -1019,6 +1003,21 @@ const showSnackbar = (message, color = 'success') => {
   };
 };
 
+/* ------------------- Cascade integrity warning ------------------- */
+const cascadeWarning = computed(() => {
+  const f = stats.value.testing_funnel || {};
+  if ((f.on_art || 0) > (f.confirmed || 0)) {
+    return 'Data integrity: "initiated ART" exceeds "confirmed".';
+  }
+  if ((f.confirmed || 0) > (f.reactive || 0)) {
+    return 'Data integrity: "confirmed" exceeds "reactive".';
+  }
+  if ((f.reactive || 0) > (f.screened || 0)) {
+    return 'Data integrity: "reactive" exceeds "screened".';
+  }
+  return null;
+});
+
 /* ------------------- Data loading ------------------- */
 const loadStats = async () => {
   loading.value = true;
@@ -1038,29 +1037,82 @@ const refreshStats = async () => {
   showSnackbar('Statistics refreshed');
 };
 
-/* ------------------- NEW: Reports dialog ------------------- */
-const today = new Date();
-const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
-const isoDate = (d) => d.toISOString().split('T')[0];
+/* ------------------- Reports dialog ------------------- */
+const isoDate = (d) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const startOfWeekMonday = (ref = new Date()) => {
+  const d = new Date(ref);
+  const dow = d.getDay(); // 0=Sun..6=Sat
+  const diff = dow === 0 ? -6 : 1 - dow;
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+const endOfWorkWeek = (ref = new Date()) => {
+  const mon = startOfWeekMonday(ref);
+  const fri = new Date(mon);
+  fri.setDate(mon.getDate() + 4);
+  return fri;
+};
+
+const startOfMonth = (ref = new Date()) =>
+  new Date(ref.getFullYear(), ref.getMonth(), 1);
+
+const todayDate = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
 
 const reportsDialog = ref({
   show: false,
-  from: isoDate(thirtyDaysAgo),
-  to: isoDate(today),
+  from: isoDate(startOfWeekMonday()),
+  to: isoDate(endOfWorkWeek()),
+  preset: 'week', // 'today' | 'week' | 'month' | 'custom'
+  transactionType: null,
+  staff: null,
   loading: false,
   rows: [],
+  columns: [],
   summary: null,
+  filterOptions: { transaction_types: [], staff: [] },
 });
 
-const reportHeaders = [
-  { title: 'Date', key: 'occurred_at' },
-  { title: 'Patient', key: 'patient_code' },
-  { title: 'Test', key: 'test_type' },
-  { title: 'Specimen', key: 'specimen' },
-  { title: 'Result', key: 'result' },
-  { title: 'Confirmed', key: 'confirmed' },
-  { title: 'Staff', key: 'staff' },
-];
+const applyPreset = (preset) => {
+  const d = reportsDialog.value;
+  d.preset = preset;
+  if (preset === 'today') {
+    d.from = d.to = isoDate(todayDate());
+  } else if (preset === 'week') {
+    d.from = isoDate(startOfWeekMonday());
+    d.to = isoDate(endOfWorkWeek());
+  } else if (preset === 'month') {
+    d.from = isoDate(startOfMonth());
+    d.to = isoDate(todayDate());
+  }
+};
+
+// Identity columns first, then schema columns in the order the backend returned them.
+const reportHeaders = computed(() => {
+  const fixed = [
+    { title: 'Date', key: 'occurred_at' },
+    { title: 'Patient', key: 'patient_code' },
+    { title: 'Type', key: 'transaction_type' },
+    { title: 'Staff', key: 'staff' },
+  ];
+  const dynamic = (reportsDialog.value.columns || []).map((c) => ({
+    title: c.label,
+    key: `data.${c.key}`,
+    sortable: false,
+  }));
+  return [...fixed, ...dynamic];
+});
 
 const openReports = () => {
   reportsDialog.value.show = true;
@@ -1072,17 +1124,27 @@ const openReports = () => {
 const loadReport = async () => {
   reportsDialog.value.loading = true;
   try {
-    const { from, to } = reportsDialog.value;
+    const { from, to, transactionType, staff } = reportsDialog.value;
     const { data } = await api.get('/admin/reports/testing', {
-      params: { from, to, format: 'json' },
+      params: {
+        from,
+        to,
+        ...(transactionType ? { transaction_type: transactionType } : {}),
+        ...(staff ? { staff } : {}),
+        format: 'json',
+      },
     });
-    reportsDialog.value.rows = data.rows.map((r) => ({
+    reportsDialog.value.columns = data.columns || [];
+    reportsDialog.value.rows = (data.rows || []).map((r) => ({
       ...r,
+      // Ensure nested `data` so `item.data.<key>` slots resolve.
+      data: r.data ?? r,
       occurred_at: r.occurred_at
         ? new Date(r.occurred_at).toLocaleDateString('en-US')
         : '',
     }));
     reportsDialog.value.summary = data.summary;
+    if (data.filters) reportsDialog.value.filterOptions = data.filters;
   } catch (error) {
     console.error('Failed to load report:', error);
     showSnackbar('Failed to load testing report', 'error');
@@ -1093,18 +1155,21 @@ const loadReport = async () => {
 
 const downloadReport = async () => {
   try {
-    const { from, to } = reportsDialog.value;
+    const { from, to, transactionType, staff } = reportsDialog.value;
     const response = await api.get('/admin/reports/testing', {
-      params: { from, to, format: 'csv' },
+      params: {
+        from,
+        to,
+        ...(transactionType ? { transaction_type: transactionType } : {}),
+        ...(staff ? { staff } : {}),
+        format: 'csv',
+      },
       responseType: 'blob',
     });
     const url = window.URL.createObjectURL(new Blob([response.data]));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute(
-      'download',
-      `testing-report-${from}-to-${to}.csv`
-    );
+    link.setAttribute('download', `testing-report-${from}-to-${to}.csv`);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1120,67 +1185,314 @@ onMounted(loadStats);
 </script>
 
 <style scoped>
-.h-100 { height: 100%; }
-.kpi-tile { padding: 8px 4px; }
+.h-100 {
+  height: 100%;
+}
 
-.hbar-chart { display: flex; flex-direction: column; gap: 10px; }
-.hbar-row { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 10px; }
-.hbar-label { font-size: 13px; color: rgba(var(--v-theme-on-surface), 0.7); }
-.hbar-track { height: 14px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 7px; overflow: hidden; }
-.hbar-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 7px; transition: width 0.35s ease; }
-.hbar-value { font-size: 13px; font-weight: 600; text-align: right; }
+.kpi-tile {
+  padding: 8px 4px;
+}
 
-.bar-chart-vertical { display: flex; align-items: flex-end; justify-content: space-around; gap: 8px; height: 180px; }
-.vb-col { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; }
-.vb-value { font-size: 12px; font-weight: 600; margin-bottom: 4px; text-align: center; }
-.vb-track { flex: 1; width: 100%; max-width: 40px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; position: relative; }
-.vb-fill { width: 100%; background: rgb(var(--v-theme-primary)); border-radius: 6px 6px 0 0; transition: height 0.35s ease; }
-.vb-fill.secondary { background: rgb(var(--v-theme-secondary)); }
-/* NEW: reactive overlay sits on top of the tests bar in testing trend */
-.vb-fill.reactive-overlay { position: absolute; bottom: 0; left: 0; background: rgb(var(--v-theme-error)); opacity: 0.85; }
-.vb-label { font-size: 11px; color: rgba(var(--v-theme-on-surface), 0.6); margin-top: 6px; }
+.hbar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
-.legend-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
-.primary-swatch { background: rgb(var(--v-theme-primary)); }
-.error-swatch { background: rgb(var(--v-theme-error)); }
+.hbar-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+}
 
-.mix-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: center; }
-.mix-item { padding: 8px; border-radius: 8px; background: rgba(var(--v-theme-on-surface), 0.03); }
+.hbar-label {
+  font-size: 13px;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
 
-.gender-list { display: flex; flex-direction: column; gap: 8px; }
-.gender-item { display: grid; grid-template-columns: 70px 1fr 40px; align-items: center; gap: 10px; }
-.gender-label { font-size: 13px; color: rgba(var(--v-theme-on-surface), 0.7); }
-.gender-track { height: 10px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 5px; overflow: hidden; }
-.gender-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 5px; transition: width 0.35s ease; }
-.gender-value { font-size: 13px; font-weight: 600; text-align: right; }
+.hbar-track {
+  height: 14px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 7px;
+  overflow: hidden;
+}
 
-.purpose-grid { display: flex; flex-direction: column; gap: 10px; }
-.purpose-row { display: grid; grid-template-columns: 200px 1fr 40px; align-items: center; gap: 12px; }
-.purpose-label { font-size: 13px; color: rgba(var(--v-theme-on-surface), 0.75); }
-.purpose-track { height: 14px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 7px; overflow: hidden; }
-.purpose-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 7px; transition: width 0.35s ease; }
-.purpose-value { font-size: 13px; font-weight: 600; text-align: right; }
+.hbar-fill {
+  height: 100%;
+  background: rgb(var(--v-theme-primary));
+  border-radius: 7px;
+  transition: width 0.35s ease;
+}
 
-.line-chart { width: 100%; }
-.trend-svg { width: 100%; height: auto; display: block; }
-.trend-grid { stroke: rgba(var(--v-theme-on-surface), 0.08); stroke-width: 1; }
-.trend-area { fill: rgba(var(--v-theme-primary), 0.08); }
-.trend-line { fill: none; stroke: rgb(var(--v-theme-primary)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.trend-dot { fill: rgb(var(--v-theme-primary)); }
-.trend-x-labels { display: flex; justify-content: space-between; padding: 4px 12px 0; }
-.trend-x-label { font-size: 10px; color: rgba(var(--v-theme-on-surface), 0.6); text-align: center; flex: 1; }
-.trend-x-label.muted { opacity: 0.5; }
+.hbar-value {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
 
-.status-row { display: flex; align-items: center; margin-bottom: 10px; }
-.status-track { flex: 1; height: 10px; background: rgba(var(--v-theme-on-surface), 0.06); border-radius: 5px; overflow: hidden; margin: 0 10px; }
-.status-fill { height: 100%; background: rgb(var(--v-theme-primary)); border-radius: 5px; transition: width 0.35s ease; }
-.status-value { font-size: 13px; font-weight: 600; min-width: 32px; text-align: right; }
+.bar-chart-vertical {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 8px;
+  height: 180px;
+}
 
-.queue-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.queue-item { padding: 10px 12px; border-radius: 8px; background: rgba(var(--v-theme-on-surface), 0.03); }
+.vb-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  height: 100%;
+}
 
-:deep(.v-list-item) { border-radius: 8px; }
-:deep(.v-list-item:hover) { background: rgba(var(--v-theme-primary), 0.06); }
+.vb-value {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  text-align: center;
+}
 
-.text-capitalize { text-transform: capitalize; }
+.vb-track {
+  flex: 1;
+  width: 100%;
+  max-width: 40px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  position: relative;
+}
+
+.vb-fill {
+  width: 100%;
+  background: rgb(var(--v-theme-primary));
+  border-radius: 6px 6px 0 0;
+  transition: height 0.35s ease;
+}
+
+.vb-fill.secondary {
+  background: rgb(var(--v-theme-secondary));
+}
+
+.vb-fill.reactive-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: rgb(var(--v-theme-error));
+  opacity: 0.85;
+}
+
+.vb-label {
+  font-size: 11px;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  margin-top: 6px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.primary-swatch {
+  background: rgb(var(--v-theme-primary));
+}
+
+.error-swatch {
+  background: rgb(var(--v-theme-error));
+}
+
+.mix-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  text-align: center;
+}
+
+.mix-item {
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+}
+
+.gender-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gender-item {
+  display: grid;
+  grid-template-columns: 70px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+}
+
+.gender-label {
+  font-size: 13px;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.gender-track {
+  height: 10px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.gender-fill {
+  height: 100%;
+  background: rgb(var(--v-theme-primary));
+  border-radius: 5px;
+  transition: width 0.35s ease;
+}
+
+.gender-value {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.purpose-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.purpose-row {
+  display: grid;
+  grid-template-columns: 200px 1fr 40px;
+  align-items: center;
+  gap: 12px;
+}
+
+.purpose-label {
+  font-size: 13px;
+  color: rgba(var(--v-theme-on-surface), 0.75);
+}
+
+.purpose-track {
+  height: 14px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.purpose-fill {
+  height: 100%;
+  background: rgb(var(--v-theme-primary));
+  border-radius: 7px;
+  transition: width 0.35s ease;
+}
+
+.purpose-value {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.line-chart {
+  width: 100%;
+}
+
+.trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.trend-grid {
+  stroke: rgba(var(--v-theme-on-surface), 0.08);
+  stroke-width: 1;
+}
+
+.trend-area {
+  fill: rgba(var(--v-theme-primary), 0.08);
+}
+
+.trend-line {
+  fill: none;
+  stroke: rgb(var(--v-theme-primary));
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.trend-dot {
+  fill: rgb(var(--v-theme-primary));
+}
+
+.trend-x-labels {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 12px 0;
+}
+
+.trend-x-label {
+  font-size: 10px;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  text-align: center;
+  flex: 1;
+}
+
+.trend-x-label.muted {
+  opacity: 0.5;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.status-track {
+  flex: 1;
+  height: 10px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 0 10px;
+}
+
+.status-fill {
+  height: 100%;
+  background: rgb(var(--v-theme-primary));
+  border-radius: 5px;
+  transition: width 0.35s ease;
+}
+
+.status-value {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 32px;
+  text-align: right;
+}
+
+.queue-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.queue-item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+}
+
+:deep(.v-list-item) {
+  border-radius: 8px;
+}
+
+:deep(.v-list-item:hover) {
+  background: rgba(var(--v-theme-primary), 0.06);
+}
+
+.text-capitalize {
+  text-transform: capitalize;
+}
 </style>

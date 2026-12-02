@@ -261,7 +261,6 @@ router.get('/dashboard/stats', async (req, res) => {
     });
 
     // Only keep encounters that actually carry a `result` value.
-    // (i.e. "Testing Result" type encounters; plain "Testing" screens don't.)
     const resultEncounters = testingEncounters.filter((e) => {
       const d = e.data || {};
       return d.result !== undefined && d.result !== null && d.result !== '';
@@ -299,20 +298,23 @@ router.get('/dashboard/stats', async (req, res) => {
       .map(([outcome, count]) => ({ outcome, count }))
       .filter((o) => o.count > 0);
 
-    /* ---------- CASCADE (patient-level, latest result) ---------- */
-    // screened       = distinct patients with any testing encounter
-    // reactive       = latest result is reactive
-    // confirmed      = reactive AND confirmed flag true on latest reactive encounter
-    // linked_to_care = patient.status === 'treatment'
-    // on_art         = has at least one treatment encounter AND status = treatment
+    /* ---------- CASCADE (cohort-consistent) ----------
+     * Option B:
+     *   - The cascade stays strict: screened ≥ reactive ≥ confirmed ≥ linked ≥ initiated
+     *   - linked_to_care and on_art are intersected with confirmedPatientIds
+     *     so the ratios can never exceed 100%.
+     *   - "Currently on ART" is exposed separately as `on_art_active`
+     *     (clinic-wide prevalent count, NOT part of the cascade).
+     */
     const screenedPatientIds = new Set(testingEncounters.map((e) => e.patient_id));
 
     let reactivePatients = 0;
-    let confirmedPatients = 0;
-    for (const [, v] of latestByPatient.entries()) {
+    const confirmedPatientIds = new Set();
+    for (const [pid, v] of latestByPatient.entries()) {
       if (v.result === 'reactive') reactivePatients++;
-      if (v.result === 'reactive' && v.confirmed) confirmedPatients++;
+      if (v.result === 'reactive' && v.confirmed) confirmedPatientIds.add(pid);
     }
+    const confirmedPatients = confirmedPatientIds.size;
 
     const treatmentPatientIds = new Set();
     const treatmentEncounterPatientIds = new Set();
@@ -328,15 +330,27 @@ router.get('/dashboard/stats', async (req, res) => {
       if (st === 'treatment') treatmentPatientIds.add(p.id);
     }
 
-    const linkedToCare = [...treatmentPatientIds].filter((id) => screenedPatientIds.has(id)).length;
-    const onArt = [...treatmentPatientIds].filter((id) => treatmentEncounterPatientIds.has(id)).length;
+    // Linked to care = confirmed patient who has ever been in treatment status
+    const linkedToCare = [...confirmedPatientIds].filter((id) =>
+      treatmentPatientIds.has(id)
+    ).length;
+
+    // Initiated ART through this cascade = confirmed + treatment status + treatment encounter
+    const onArtCascade = [...confirmedPatientIds].filter(
+      (id) => treatmentPatientIds.has(id) && treatmentEncounterPatientIds.has(id)
+    ).length;
+
+    // Clinic-wide "currently on ART" (prevalent, NOT a cascade step).
+    const onArtActive = [...treatmentPatientIds].filter((id) =>
+      treatmentEncounterPatientIds.has(id)
+    ).length;
 
     const testingFunnel = {
       screened: screenedPatientIds.size,
       reactive: reactivePatients,
       confirmed: confirmedPatients,
       linked_to_care: linkedToCare,
-      on_art: onArt,
+      on_art: onArtCascade,
     };
 
     /* ---------- TREND (last 6 months): tests, reactive, positivity ---------- */
@@ -402,6 +416,7 @@ router.get('/dashboard/stats', async (req, res) => {
       testing_funnel: testingFunnel,
       testing_trend_6m: testingTrend6m,
       total_tests_6m: resultEncounters.length,
+      on_art_active: onArtActive,
     });
   } catch (error) {
     console.error('Dashboard stats error:', error);
@@ -410,14 +425,27 @@ router.get('/dashboard/stats', async (req, res) => {
 });
 
 /* ------------------------------------------------------------------ */
-/* TESTING REPORT (date-range, CSV or JSON)                            */
-/* GET /admin/reports/testing?from=YYYY-MM-DD&to=YYYY-MM-DD&format=csv */
+/* TESTING REPORT (date-range, schema-driven, CSV or JSON)             */
+/* GET /admin/reports/testing                                          */
+/*   ?from=YYYY-MM-DD                                                  */
+/*   &to=YYYY-MM-DD                                                    */
+/*   &transaction_type=<id|name>     (optional)                        */
+/*   &staff=<id|username>            (optional)                        */
+/*   &format=json|csv                                                  */
+/*                                                                     */
+/* Returns { columns, rows, summary, filters }                         */
 /* ------------------------------------------------------------------ */
 router.get('/reports/testing', async (req, res) => {
   try {
-    const { from, to, format = 'json' } = req.query;
+    const {
+      from,
+      to,
+      format = 'json',
+      transaction_type,
+      staff,
+    } = req.query;
 
-    // Default window: last 30 days
+    // Default window: last 30 days (frontend always sends explicit dates)
     const toDate = to ? new Date(to + 'T23:59:59') : new Date();
     const fromDate = from
       ? new Date(from + 'T00:00:00')
@@ -427,15 +455,60 @@ router.get('/reports/testing', async (req, res) => {
       return res.status(400).json({ error: 'Invalid date range' });
     }
 
+    // ── Build the encounter WHERE clause (office + range + optional filters)
+    const encounterWhere = {
+      office: 'testing',
+      voided_at: null,
+      occurred_at: { [Op.between]: [fromDate, toDate] },
+    };
+
+    if (transaction_type) {
+      if (/^\d+$/.test(String(transaction_type))) {
+        encounterWhere.transaction_type_id = Number(transaction_type);
+      } else {
+        const tt = await db.TransactionType.findOne({
+          where: { name: String(transaction_type) },
+          attributes: ['id'],
+        });
+        if (!tt) {
+          return res.status(400).json({ error: 'Unknown transaction_type' });
+        }
+        encounterWhere.transaction_type_id = tt.id;
+      }
+    }
+
+    if (staff) {
+      if (/^\d+$/.test(String(staff))) {
+        encounterWhere.staff_id = Number(staff);
+      } else {
+        const u = await db.User.findOne({
+          where: { username: String(staff) },
+          attributes: ['id'],
+        });
+        if (!u) {
+          return res.status(400).json({ error: 'Unknown staff' });
+        }
+        encounterWhere.staff_id = u.id;
+      }
+    }
+
+    // ── 1. Fetch encounters in range
     const encounters = await db.Encounter.findAll({
-      where: {
-        office: 'testing',
-        voided_at: null,
-        occurred_at: { [Op.between]: [fromDate, toDate] },
-      },
-      attributes: ['id', 'patient_id', 'data', 'occurred_at', 'transaction_type_id'],
+      where: encounterWhere,
+      attributes: [
+        'id',
+        'patient_id',
+        'data',
+        'occurred_at',
+        'transaction_type_id',
+        'schema_version',
+      ],
       include: [
-        { model: db.TransactionType, as: 'TransactionType', attributes: ['name'] },
+        {
+          model: db.TransactionType,
+          as: 'TransactionType',
+          attributes: ['id', 'name', 'checklist_schema', 'schema_version'],
+        },
         {
           model: db.Patient,
           as: 'Patient',
@@ -446,70 +519,140 @@ router.get('/reports/testing', async (req, res) => {
       order: [['occurred_at', 'DESC']],
     });
 
-    const rows = encounters
-      .filter((e) => {
-        const d = e.data || {};
-        return d.result !== undefined && d.result !== null && d.result !== '';
-      })
-      .map((e) => {
-        const d = e.data || {};
-        return {
-          encounter_id: e.id,
-          occurred_at: e.occurred_at,
-          patient_code: e.Patient?.patient_facility_code || '',
-          patient_status: e.Patient?.status || '',
-          gender: e.Patient?.gender || '',
-          birth_date: e.Patient?.birth_date || '',
-          test_type: d.test_type || '',
-          specimen: d.specimen || '',
-          result: d.result || '',
-          confirmed: d.confirmed === true ? 'yes' : d.confirmed === false ? 'no' : '',
-          transaction_type: e.TransactionType?.name || '',
-          staff: e.Staff?.username || '',
-          notes: d.notes || '',
-        };
-      });
+    // ── 2. Union of schema field definitions (first-appearance wins)
+    const seen = new Set();
+    const columns = [];
+    for (const enc of encounters) {
+      const schema = enc.TransactionType?.checklist_schema;
+      const fields = Array.isArray(schema?.fields) ? schema.fields : [];
+      for (const f of fields) {
+        if (!f || !f.key || seen.has(f.key)) continue;
+        seen.add(f.key);
+        columns.push({
+          key: f.key,
+          label: f.label || f.key,
+          type: f.type || 'text',
+          options: Array.isArray(f.options) ? f.options : undefined,
+        });
+      }
+    }
 
-    // Aggregate summary
+    // ── 3. Flatten rows
+    const rows = encounters.map((e) => {
+      const raw = e.data && typeof e.data === 'object' ? e.data : {};
+      const data = {};
+      for (const col of columns) {
+        data[col.key] = raw[col.key] ?? null;
+      }
+      return {
+        encounter_id: e.id,
+        occurred_at: e.occurred_at,
+        patient_code: e.Patient?.patient_facility_code || '',
+        patient_id: e.Patient?.id || null,
+        patient_status: e.Patient?.status || '',
+        transaction_type: e.TransactionType?.name || '',
+        transaction_type_id: e.TransactionType?.id || null,
+        schema_version: e.schema_version || null,
+        staff: e.Staff?.username || '',
+        staff_id: e.Staff?.id || null,
+        data,
+      };
+    });
+
+    // ── 4. Summary (legacy counters from `result` / `confirmed`)
     const summary = {
       total: rows.length,
-      non_reactive: rows.filter((r) => String(r.result).toLowerCase() === 'non-reactive').length,
-      reactive: rows.filter((r) => String(r.result).toLowerCase() === 'reactive').length,
-      inconclusive: rows.filter((r) =>
-        ['inconclusive', 'indeterminate'].includes(String(r.result).toLowerCase())
-      ).length,
-      confirmed: rows.filter((r) => r.confirmed === 'yes').length,
+      non_reactive: 0,
+      reactive: 0,
+      inconclusive: 0,
+      confirmed: 0,
       from: fromDate.toISOString().split('T')[0],
       to: toDate.toISOString().split('T')[0],
     };
+    for (const e of encounters) {
+      const raw = e.data && typeof e.data === 'object' ? e.data : {};
+      const r = String(raw.result || '').toLowerCase().trim();
+      if (r === 'non-reactive' || r === 'nonreactive') summary.non_reactive++;
+      else if (r === 'reactive') summary.reactive++;
+      else if (r === 'inconclusive' || r === 'indeterminate') summary.inconclusive++;
+      if (raw.confirmed === true || raw.confirmed === 'yes') summary.confirmed++;
+    }
     summary.positivity_rate =
-      summary.total > 0 ? Math.round((summary.reactive / summary.total) * 1000) / 10 : 0;
+      summary.total > 0
+        ? Math.round((summary.reactive / summary.total) * 1000) / 10
+        : 0;
 
+    // ── 5. Filter options — only values that actually appear in this range
+    const txIds = [...new Set(rows.map((r) => r.transaction_type_id).filter(Boolean))];
+    const staffIds = [...new Set(rows.map((r) => r.staff_id).filter(Boolean))];
+
+    const [txOptions, staffOptions] = await Promise.all([
+      txIds.length
+        ? db.TransactionType.findAll({
+            where: { id: txIds },
+            attributes: ['id', 'name'],
+            order: [['name', 'ASC']],
+          })
+        : Promise.resolve([]),
+      staffIds.length
+        ? db.User.findAll({
+            where: { id: staffIds },
+            attributes: ['id', 'username'],
+            order: [['username', 'ASC']],
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const filters = {
+      transaction_types: txOptions.map((t) => ({ id: t.id, name: t.name })),
+      staff: staffOptions.map((u) => ({ id: u.id, name: u.username })),
+    };
+
+    // ── 6. CSV branch
     if (format === 'csv') {
-      const headers = [
-        'encounter_id', 'occurred_at', 'patient_code', 'patient_status',
-        'gender', 'birth_date', 'test_type', 'specimen', 'result',
-        'confirmed', 'transaction_type', 'staff', 'notes',
+      const fixed = [
+        { key: 'occurred_at', label: 'Date' },
+        { key: 'patient_code', label: 'Patient' },
+        { key: 'patient_status', label: 'Patient Status' },
+        { key: 'transaction_type', label: 'Type' },
+        { key: 'staff', label: 'Staff' },
       ];
+      const allCols = [...fixed, ...columns];
+
       const esc = (v) => {
         if (v === null || v === undefined) return '';
         const s = String(v);
         return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       };
-      const csv = [
-        headers.join(','),
-        ...rows.map((r) => headers.map((h) => esc(r[h])).join(',')),
-      ].join('\n');
+      const cell = (row, col) => {
+        if (col.key in row) {
+          return col.key === 'occurred_at' && row[col.key]
+            ? new Date(row[col.key]).toISOString()
+            : row[col.key];
+        }
+        const v = row.data?.[col.key];
+        if (v === null || v === undefined) return '';
+        if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+        if (Array.isArray(v)) return v.join('; ');
+        if (typeof v === 'object') return JSON.stringify(v);
+        return v;
+      };
 
-      res.setHeader('Content-Type', 'text/csv');
+      const lines = [
+        allCols.map((c) => esc(c.label)).join(','),
+        ...rows.map((row) => allCols.map((c) => esc(cell(row, c))).join(',')),
+      ];
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader(
         'Content-Disposition',
         `attachment; filename=testing-report-${summary.from}-to-${summary.to}.csv`
       );
-      return res.send(csv);
+      return res.send(lines.join('\n'));
     }
 
-    res.json({ summary, rows });
+    // ── 7. JSON branch
+    res.json({ columns, rows, summary, filters });
   } catch (error) {
     console.error('Testing report error:', error);
     res.status(500).json({ error: error.message });
