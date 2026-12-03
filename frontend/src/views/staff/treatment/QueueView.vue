@@ -18,11 +18,7 @@
             <!-- Now Serving -->
             <v-row class="mb-4">
               <v-col cols="12">
-                <v-card
-                  :color="currentServing ? 'success' : 'grey-lighten-3'"
-                  variant="tonal"
-                  class="pa-4"
-                >
+                <v-card :color="currentServing ? 'success' : 'grey-lighten-3'" variant="tonal" class="pa-4">
                   <v-row align="center">
                     <v-col cols="auto">
                       <v-icon size="48" :color="currentServing ? 'success' : 'grey'">
@@ -49,57 +45,30 @@
 
                   <v-divider class="my-3" />
                   <div class="d-flex align-center flex-wrap ga-2">
-                    <v-btn
-                      color="success"
-                      variant="flat"
-                      size="large"
-                      prepend-icon="mdi-play-circle"
-                      :disabled="!currentServing"
-                      :loading="loading && !!currentServing"
-                      @click="startEncounter"
-                    >
+                    <v-btn color="success" variant="flat" size="large" prepend-icon="mdi-play-circle"
+                      :disabled="!currentServing" :loading="loading && !!currentServing" @click="startEncounter">
                       Start Encounter
                     </v-btn>
 
                     <v-spacer />
 
-                    <v-btn
-                      color="info"
-                      variant="outlined"
-                      prepend-icon="mdi-check-circle-outline"
-                      :disabled="!currentServing"
-                      :loading="loading && !!currentServing"
-                      @click="completeCurrent"
-                    >
+                    <v-btn color="info" variant="outlined" prepend-icon="mdi-check-circle-outline"
+                      :disabled="!currentServing" :loading="loading && !!currentServing" @click="completeCurrent">
                       Complete
                     </v-btn>
 
-                    <v-btn
-                      color="success"
-                      variant="flat"
-                      prepend-icon="mdi-chevron-right"
-                      :disabled="waitingCount === 0"
-                      :loading="loading && waitingCount > 0"
-                      @click="callNext"
-                    >
+                    <v-btn color="success" variant="flat" prepend-icon="mdi-chevron-right"
+                      :disabled="waitingCount === 0" :loading="loading && waitingCount > 0" @click="callNext">
                       Next
                     </v-btn>
 
-                    <v-btn
-                      color="error"
-                      variant="text"
-                      prepend-icon="mdi-skip-forward"
-                      :disabled="!currentServing"
-                      @click="skipCurrent"
-                    >
+                    <v-btn color="error" variant="text" prepend-icon="mdi-skip-forward" :disabled="!currentServing"
+                      @click="skipCurrent">
                       Skip
                     </v-btn>
                   </div>
 
-                  <div
-                    v-if="!currentServing && waitingCount > 0"
-                    class="text-caption text-medium-emphasis mt-3"
-                  >
+                  <div v-if="!currentServing && waitingCount > 0" class="text-caption text-medium-emphasis mt-3">
                     <v-icon size="small" class="mr-1">mdi-information-outline</v-icon>
                     Click <strong>Next</strong> to call the first patient in the queue.
                   </div>
@@ -112,29 +81,17 @@
               <v-col cols="12">
                 <div class="d-flex justify-space-between align-center mb-2">
                   <div class="text-subtitle-1 font-weight-medium">Waiting List</div>
-                  <v-btn
-                    size="small"
-                    variant="text"
-                    @click="loadQueue"
-                    :loading="loading"
-                  >
+                  <v-btn size="small" variant="text" @click="loadQueue" :loading="loading">
                     <v-icon start>mdi-refresh</v-icon>
                     Refresh
                   </v-btn>
                 </div>
 
                 <v-list v-if="waitingList.length > 0" density="compact">
-                  <v-list-item
-                    v-for="(item, index) in waitingList"
-                    :key="item.id"
-                    :class="{ 'bg-blue-lighten-5': index === 0 }"
-                  >
+                  <v-list-item v-for="(item, index) in waitingList" :key="item.id"
+                    :class="{ 'bg-blue-lighten-5': index === 0 }">
                     <template v-slot:prepend>
-                      <v-badge
-                        :content="index + 1"
-                        :color="index === 0 ? 'primary' : 'grey'"
-                        inline
-                      ></v-badge>
+                      <v-badge :content="index + 1" :color="index === 0 ? 'primary' : 'grey'" inline></v-badge>
                     </template>
 
                     <v-list-item-title>
@@ -154,25 +111,16 @@
                     </v-list-item-subtitle>
 
                     <template v-slot:append>
-                      <v-chip
-                        v-if="index === 0"
-                        color="primary"
-                        size="small"
-                        variant="tonal"
-                        prepend-icon="mdi-arrow-up-bold"
-                      >
+                      <v-chip v-if="index === 0" color="primary" size="small" variant="tonal"
+                        prepend-icon="mdi-arrow-up-bold">
                         Next up
                       </v-chip>
                     </template>
                   </v-list-item>
                 </v-list>
 
-                <v-empty-state
-                  v-else
-                  title="Queue is empty"
-                  text="No patients waiting in the treatment queue"
-                  icon="mdi-queue"
-                ></v-empty-state>
+                <v-empty-state v-else title="Queue is empty" text="No patients waiting in the treatment queue"
+                  icon="mdi-queue"></v-empty-state>
               </v-col>
             </v-row>
           </v-card-text>
@@ -188,23 +136,12 @@
           </v-card-title>
           <v-divider></v-divider>
           <v-card-text>
-            <v-btn
-              block
-              color="info"
-              variant="outlined"
-              @click="navigateToPatientSearch"
-              class="mb-2"
-            >
+            <v-btn block color="info" variant="outlined" @click="navigateToPatientSearch" class="mb-2">
               <v-icon start>mdi-account-search</v-icon>
               Find Patient
             </v-btn>
 
-            <v-btn
-              block
-              color="warning"
-              variant="outlined"
-              @click="showAddToQueueDialog = true"
-            >
+            <v-btn block color="warning" variant="outlined" @click="showAddToQueueDialog = true">
               <v-icon start>mdi-account-plus</v-icon>
               Add Walk-in to Queue
             </v-btn>
@@ -274,40 +211,21 @@
             <strong>Note:</strong> Only patients with status "treatment" can be added to the treatment queue.
           </v-alert>
 
-          <v-text-field
-            v-model="searchQuery"
-            label="Search Patient"
-            placeholder="Type name or contact number..."
-            variant="outlined"
-            density="comfortable"
-            @update:model-value="searchPatients"
-            clearable
-          >
+          <v-text-field v-model="searchQuery" label="Search Patient" placeholder="Type name or contact number..."
+            variant="outlined" density="comfortable" @update:model-value="searchPatients" clearable>
             <template v-slot:append>
-              <v-progress-circular
-                v-if="searching"
-                indeterminate
-                size="24"
-              ></v-progress-circular>
+              <v-progress-circular v-if="searching" indeterminate size="24"></v-progress-circular>
             </template>
           </v-text-field>
 
           <v-list v-if="searchResults.length > 0" density="compact">
-            <v-list-item
-              v-for="patient in searchResults"
-              :key="patient.id"
-              @click="selectPatient(patient)"
-            >
+            <v-list-item v-for="patient in searchResults" :key="patient.id" @click="selectPatient(patient)">
               <v-list-item-title>
                 {{ patient.first_name }} {{ patient.last_name }}
               </v-list-item-title>
               <v-list-item-subtitle>
                 {{ patient.contact_number }} • {{ patient.patient_facility_code }}
-                <v-chip
-                  :color="patient.status === 'treatment' ? 'success' : 'warning'"
-                  size="x-small"
-                  class="ml-2"
-                >
+                <v-chip :color="patient.status === 'treatment' ? 'success' : 'warning'" size="x-small" class="ml-2">
                   {{ patient.status }}
                 </v-chip>
               </v-list-item-subtitle>
@@ -327,13 +245,8 @@
         <v-divider></v-divider>
         <v-card-text class="pt-4">
           <p>Why are you skipping {{ currentServing?.Patient?.patient_facility_code || 'this patient' }}?</p>
-          <v-text-field
-            v-model="skipReason"
-            label="Reason"
-            placeholder="Enter reason..."
-            variant="outlined"
-            density="comfortable"
-          ></v-text-field>
+          <v-text-field v-model="skipReason" label="Reason" placeholder="Enter reason..." variant="outlined"
+            density="comfortable"></v-text-field>
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
@@ -502,7 +415,7 @@ export default {
       const token = localStorage.getItem('token')
       if (!token) return
 
-      socket = io(import.meta.env.VITE_WS_URL || 'http://localhost:3000', {
+      socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000', {
         auth: { token }
       })
 

@@ -521,9 +521,9 @@ export default {
       const token = localStorage.getItem('token')
       if (!token) return
 
-      socket = io(import.meta.env.VITE_WS_URL || 'http://localhost:3000', {
-        auth: { token }
-      })
+      socket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000', {
+  auth: { token }
+})
 
       socket.on('connect', () => {
         socket.emit('join-queue', 'testing')

@@ -217,21 +217,17 @@ import { useKioskStore } from '@/stores/kioskStore'
 import { storeToRefs } from 'pinia'
 import socketService from '@/services/socketService'
 
-// Store
 const kioskStore = useKioskStore()
 const { lastUpdated: storeLastUpdated } = storeToRefs(kioskStore)
 
-// Local state
 const lastUpdated = ref('')
 let updateInterval = null
 
 const estimatedWaitTime = (count) => {
   if (!count || count === 0) return 'Now'
-  const avgTimePerPatient = 15 // minutes
+  const avgTimePerPatient = 15
   const totalMinutes = count * avgTimePerPatient
-  if (totalMinutes < 60) {
-    return `${totalMinutes}m`
-  }
+  if (totalMinutes < 60) return `${totalMinutes}m`
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   return `${hours}h ${minutes}m`
@@ -242,49 +238,33 @@ const refreshAll = async () => {
   lastUpdated.value = new Date().toLocaleTimeString()
 }
 
-// Socket.IO setup
-const setupSocketListeners = () => {
-  // Connect socket if not already connected
-  socketService.connect()
-  
-  // Join queue rooms
-  socketService.joinRoom('testing')
-  socketService.joinRoom('treatment')
-
-  // Listen for queue updates
-  socketService.on('queue-updated', (data) => {
-    if (data.office) {
-      kioskStore.refreshDisplay(data.office)
-      lastUpdated.value = new Date().toLocaleTimeString()
-    }
-  })
-
-  socketService.on('next-called', (data) => {
-    if (data.office) {
-      kioskStore.refreshDisplay(data.office)
-      lastUpdated.value = new Date().toLocaleTimeString()
-    }
-  })
-
-  socketService.on('queue-reset', (data) => {
-    if (data.office) {
-      kioskStore.refreshDisplay(data.office)
-      lastUpdated.value = new Date().toLocaleTimeString()
-    }
-  })
+// Named handlers so we can remove them on unmount
+const onQueueEvent = (data) => {
+  if (data?.office) {
+    kioskStore.refreshDisplay(data.office)
+    lastUpdated.value = new Date().toLocaleTimeString()
+  }
 }
 
 onMounted(() => {
   refreshAll()
-  setupSocketListeners()
-  updateInterval = setInterval(refreshAll, 30000) // Refresh every 30 seconds
+
+  // Connect + subscribe + join rooms
+  socketService.connect()
+  socketService.on('queue-updated', onQueueEvent)
+  socketService.on('next-called', onQueueEvent)
+  socketService.on('queue-reset', onQueueEvent)
+  socketService.joinRoom('testing')
+  socketService.joinRoom('treatment')
+
+  updateInterval = setInterval(refreshAll, 30000)
 })
 
 onUnmounted(() => {
-  if (updateInterval) {
-    clearInterval(updateInterval)
-  }
-  // Leave rooms
+  if (updateInterval) clearInterval(updateInterval)
+  socketService.off('queue-updated', onQueueEvent)
+  socketService.off('next-called', onQueueEvent)
+  socketService.off('queue-reset', onQueueEvent)
   socketService.leaveRoom('testing')
   socketService.leaveRoom('treatment')
 })

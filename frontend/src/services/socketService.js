@@ -4,51 +4,49 @@ import io from 'socket.io-client';
 class SocketService {
   constructor() {
     this.socket = null;
-    this.listeners = {};
+    this.listeners = {};        // room -> true (intent, survives reconnects)
+    this._eventCallbacks = {};
   }
 
   connect() {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-    this.socket = io(apiUrl, {
-      transports: ['websocket'],
+    if (this.socket?.connected) return this.socket;
+    if (this.socket) { this.socket.connect(); return this.socket; }
+
+    // IMPORTANT: use VITE_SOCKET_URL (origin), NOT VITE_API_URL (/api)
+    const socketUrl = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';
+
+    this.socket = io(socketUrl, {
+      transports: ['polling', 'websocket'],   // allow upgrade + fallback
       reconnection: true,
-      reconnectionAttempts: 5
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      withCredentials: true,
     });
 
     this.socket.on('connect', () => {
-      console.log('Socket connected');
+      console.log('[socket] connected:', this.socket.id);
+      // Re-join all intended rooms on every (re)connect
+      Object.keys(this.listeners).forEach((room) => this._join(room));
     });
 
-    this.socket.on('disconnect', () => {
-      console.log('Socket disconnected');
+    this.socket.on('connect_error', (err) => {
+      console.error('[socket] connect_error:', err.message);
     });
 
-    this.socket.on('reconnect', () => {
-      console.log('Socket reconnected');
-      // Re-join rooms
-      Object.keys(this.listeners).forEach(room => {
-        if (this.listeners[room]) {
-          this.joinRoom(room);
-        }
-      });
+    this.socket.on('disconnect', (reason) => {
+      console.log('[socket] disconnected:', reason);
     });
 
-    // Setup event listeners
-    this.socket.on('queue-updated', (data) => {
-      this.triggerEvent('queue-updated', data);
+    // Log transport upgrade so you can SEE websocket working
+    this.socket.io.engine?.on('upgrade', (t) => {
+      console.log('[socket] transport upgraded to:', t.name);
     });
 
-    this.socket.on('next-called', (data) => {
-      this.triggerEvent('next-called', data);
-    });
+    // Relay server events to internal subscribers
+    ['queue-updated', 'next-called', 'queue-reset', 'encounter-completed']
+      .forEach((ev) => this.socket.on(ev, (data) => this.triggerEvent(ev, data)));
 
-    this.socket.on('queue-reset', (data) => {
-      this.triggerEvent('queue-reset', data);
-    });
-
-    this.socket.on('encounter-completed', (data) => {
-      this.triggerEvent('encounter-completed', data);
-    });
+    return this.socket;
   }
 
   disconnect() {
@@ -58,52 +56,42 @@ class SocketService {
     }
   }
 
-  joinRoom(office) {
-    if (this.socket && this.socket.connected) {
+  _join(office) {
+    if (this.socket?.connected) {
       this.socket.emit('join-queue', office);
-      this.listeners[office] = true;
+      console.log('[socket] joined queue-', office);
     }
+  }
+
+  joinRoom(office) {
+    this.listeners[office] = true;   // remember intent
+    this._join(office);              // join now if already connected
   }
 
   leaveRoom(office) {
-    if (this.socket && this.socket.connected) {
+    if (this.socket?.connected) {
       this.socket.emit('leave-queue', office);
-      delete this.listeners[office];
     }
+    delete this.listeners[office];
   }
 
-  on(event, callback) {
-    if (!this.socket) {
-      this.connect();
-    }
-    if (!this._eventCallbacks) {
-      this._eventCallbacks = {};
-    }
-    if (!this._eventCallbacks[event]) {
-      this._eventCallbacks[event] = [];
-    }
-    this._eventCallbacks[event].push(callback);
+  on(event, cb) {
+    this.connect();
+    (this._eventCallbacks[event] ||= []).push(cb);
   }
 
-  off(event, callback) {
-    if (this._eventCallbacks && this._eventCallbacks[event]) {
-      const index = this._eventCallbacks[event].indexOf(callback);
-      if (index > -1) {
-        this._eventCallbacks[event].splice(index, 1);
-      }
-    }
+  off(event, cb) {
+    const arr = this._eventCallbacks[event];
+    if (!arr) return;
+    if (!cb) { delete this._eventCallbacks[event]; return; }
+    const i = arr.indexOf(cb);
+    if (i > -1) arr.splice(i, 1);
   }
 
   triggerEvent(event, data) {
-    if (this._eventCallbacks && this._eventCallbacks[event]) {
-      this._eventCallbacks[event].forEach(callback => {
-        try {
-          callback(data);
-        } catch (error) {
-          console.error(`Error in event listener for ${event}:`, error);
-        }
-      });
-    }
+    (this._eventCallbacks[event] || []).forEach((cb) => {
+      try { cb(data); } catch (e) { console.error(e); }
+    });
   }
 }
 
