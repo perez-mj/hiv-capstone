@@ -893,9 +893,12 @@ router.post('/users/:id/activate', async (req, res) => {
   }
 });
 
+
+
 /* ------------------------------------------------------------------ */
 /* SYSTEM SETTINGS                                                     */
 /* ------------------------------------------------------------------ */
+const announcementController = require('../controllers/announcementController');
 const settingController = require('../controllers/systemSettingController');
 router.get('/settings/', settingController.getAll);
 router.post('/settings/', settingController.create);
@@ -985,5 +988,14 @@ router.get('/audit-logs/:id', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* ANNOUNCEMENTS (admin CRUD)                                          */
+/* ------------------------------------------------------------------ */
+router.get('/announcements', announcementController.listAdmin);
+router.post('/announcements', announcementController.create);
+router.put('/announcements/:id', announcementController.update);
+router.delete('/announcements/:id', announcementController.delete);
+router.patch('/announcements/:id/toggle', announcementController.toggle);
 
 module.exports = router;

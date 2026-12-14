@@ -37,6 +37,85 @@
       <v-spacer />
       
       <div class="d-flex align-center ga-1">
+        <!-- Notifications bell -->
+        <v-menu offset-y :close-on-content-click="false">
+          <template #activator="{ props }">
+            <v-btn
+              v-bind="props"
+              icon
+              variant="text"
+              size="small"
+              :color="theme.current.value.colors.primary"
+            >
+              <v-badge
+                :content="notificationStore.unreadCount"
+                :model-value="notificationStore.unreadCount > 0"
+                color="error"
+                overlap
+              >
+                <v-icon size="20">mdi-bell-outline</v-icon>
+              </v-badge>
+            </v-btn>
+          </template>
+          <v-card min-width="340" max-width="420">
+            <v-card-title class="text-subtitle-2 d-flex align-center">
+              <v-icon size="18" class="mr-2">mdi-bell-ring</v-icon>
+              Notifications
+              <v-spacer />
+              <v-btn
+                v-if="notificationStore.unreadAnnouncements.length > 0"
+                size="x-small"
+                variant="text"
+                color="primary"
+                class="text-none"
+                @click="notificationStore.markAllAnnouncementsSeen()"
+              >
+                Mark all read
+              </v-btn>
+            </v-card-title>
+            <v-divider />
+            <v-list
+              v-if="notificationStore.activeAnnouncements.length > 0 || notificationStore.activeReminders.length > 0"
+              density="compact"
+              class="py-2"
+              max-height="360"
+            >
+              <v-list-item
+                v-for="a in notificationStore.activeAnnouncements.slice(0, 5)"
+                :key="'a-' + a.id"
+                :subtitle="a.body.slice(0, 80) + (a.body.length > 80 ? '…' : '')"
+              >
+                <template #prepend>
+                  <v-icon
+                    size="18"
+                    :color="a.priority === 'urgent' ? 'error' : a.priority === 'warning' ? 'warning' : 'info'"
+                  >
+                    mdi-bullhorn
+                  </v-icon>
+                </template>
+                <v-list-item-title class="text-body-2 font-weight-medium">
+                  {{ a.title }}
+                </v-list-item-title>
+              </v-list-item>
+              <v-list-item
+                v-for="r in notificationStore.activeReminders.slice(0, 3)"
+                :key="'r-' + r.id"
+                :subtitle="r.body.slice(0, 80) + (r.body.length > 80 ? '…' : '')"
+              >
+                <template #prepend>
+                  <v-icon size="18" color="primary">mdi-calendar-clock</v-icon>
+                </template>
+                <v-list-item-title class="text-body-2 font-weight-medium">
+                  {{ r.title }}
+                </v-list-item-title>
+              </v-list-item>
+            </v-list>
+            <v-card-text v-else class="text-center text-caption text-medium-emphasis py-6">
+              No notifications
+            </v-card-text>
+          </v-card>
+        </v-menu>
+
         <!-- Theme Toggle -->
         <v-btn
           icon
@@ -215,12 +294,14 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '@/stores/authStore';
+import { useNotificationStore } from '@/stores/notificationStore';
 import { useTheme } from 'vuetify';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const notificationStore = useNotificationStore();
 const theme = useTheme();
 const drawer = ref(null);
 
@@ -247,6 +328,7 @@ onMounted(() => {
   window.addEventListener('resize', handleResize);
   // Set initial drawer state
   drawer.value = !isMobile.value;
+  notificationStore.initialize();
 });
 
 onUnmounted(() => {
@@ -299,6 +381,7 @@ const toggleTheme = () => {
 const confirmLogout = async () => {
   logoutLoading.value = true;
   try {
+    notificationStore.reset();
     await authStore.logout();
     router.push('/login');
   } catch (error) {

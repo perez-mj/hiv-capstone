@@ -184,30 +184,6 @@
         </v-card>
       </v-col>
     </v-row>
-
-    <!-- Status Bar -->
-    <!-- <v-card class="mt-4" elevation="2" color="surface-variant">
-      <v-card-text class="d-flex justify-space-between align-center pa-3">
-        <div class="d-flex align-center">
-          <v-icon color="success" class="mr-2" size="24">mdi-check-circle</v-icon>
-          <span class="text-body-2 font-weight-medium">System Online</span>
-        </div>
-        <div class="text-body-2 text-medium-emphasis">
-          <v-icon size="16" class="mr-1">mdi-clock-outline</v-icon>
-          Last updated: {{ lastUpdated }}
-        </div>
-        <v-btn
-          color="primary"
-          variant="text"
-          size="small"
-          @click="refreshAll"
-          prepend-icon="mdi-refresh"
-          class="font-weight-medium"
-        >
-          Refresh
-        </v-btn>
-      </v-card-text>
-    </v-card> -->
   </div>
 </template>
 

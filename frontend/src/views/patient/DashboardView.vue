@@ -24,6 +24,13 @@
       </v-col>
     </v-row>
 
+    <!-- Announcements -->
+    <v-row>
+      <v-col cols="12">
+        <AnnouncementBanner />
+      </v-col>
+    </v-row>
+
     <!-- Quick Stats -->
     <v-row>
       <v-col cols="12" md="4">
@@ -79,31 +86,24 @@
             <v-spacer />
             <v-btn small color="primary" to="/patient/appointments">View All</v-btn>
           </v-card-title>
-          
+
           <v-divider />
-          
+
           <v-card-text>
             <v-list v-if="upcomingAppointments.length > 0">
-              <v-list-item 
-                v-for="appointment in upcomingAppointments.slice(0, 3)" 
-                :key="appointment.id"
-                three-line
-              >
+              <v-list-item v-for="appointment in upcomingAppointments.slice(0, 3)" :key="appointment.id" three-line>
                 <v-list-item-icon>
                   <v-icon :color="getOfficeColor(appointment.office)">mdi-hospital</v-icon>
                 </v-list-item-icon>
-                
+
                 <v-list-item-content>
-                  <v-list-item-title>{{ appointment.office.charAt(0).toUpperCase() + appointment.office.slice(1) }} Office</v-list-item-title>
+                  <v-list-item-title>{{ appointment.office.charAt(0).toUpperCase() + appointment.office.slice(1) }}
+                    Office</v-list-item-title>
                   <v-list-item-subtitle>
                     {{ formatDate(appointment.appointment_date) }} at {{ appointment.time_slot }}
                   </v-list-item-subtitle>
                   <v-list-item-subtitle>
-                    <v-chip 
-                      :color="getStatusColor(appointment.status)" 
-                      small
-                      dark
-                    >
+                    <v-chip :color="getStatusColor(appointment.status)" small dark>
                       {{ appointment.status }}
                     </v-chip>
                     <span v-if="appointment.queue_number" class="ml-2">
@@ -111,29 +111,25 @@
                     </span>
                   </v-list-item-subtitle>
                 </v-list-item-content>
-                
+
                 <v-list-item-action>
-                  <v-btn 
-                    v-if="appointment.status === 'pending'"
-                    small 
-                    color="error" 
-                    @click="cancelAppointment(appointment.id)"
-                  >
+                  <v-btn v-if="appointment.status === 'pending'" small color="error"
+                    @click="cancelAppointment(appointment.id)">
                     Cancel
                   </v-btn>
                 </v-list-item-action>
               </v-list-item>
             </v-list>
-            
+
             <v-alert v-else type="info" class="mt-3">
-              No upcoming appointments. 
+              No upcoming appointments.
               <router-link to="/patient/appointments">Book one now!</router-link>
             </v-alert>
           </v-card-text>
         </v-card>
       </v-col>
 
-      <!-- Quick Actions & Recent Results -->
+      <!-- Quick Actions, Reminders & Recent Results -->
       <v-col cols="12" md="4">
         <v-card class="mb-4">
           <v-card-title>
@@ -157,6 +153,9 @@
           </v-card-text>
         </v-card>
 
+        <!-- Reminders -->
+        <ReminderList class="mb-4" />
+
         <!-- Recent Test Results -->
         <v-card>
           <v-card-title>
@@ -172,11 +171,7 @@
                   <v-list-item-subtitle>{{ formatDate(test.created_at) }}</v-list-item-subtitle>
                 </v-list-item-content>
                 <v-list-item-action>
-                  <v-chip 
-                    :color="getTestResultColor(test.hiv_test?.result)" 
-                    small
-                    dark
-                  >
+                  <v-chip :color="getTestResultColor(test.hiv_test?.result)" small dark>
                     {{ test.hiv_test?.result || 'N/A' }}
                   </v-chip>
                 </v-list-item-action>
@@ -197,6 +192,8 @@ import { ref, computed, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/authStore';
 import { useAppointmentStore } from '@/stores/appointmentStore';
 import { usePatientStore } from '@/stores/patientStore';
+import AnnouncementBanner from '@/components/common/AnnouncementBanner.vue';
+import ReminderList from '@/components/common/ReminderList.vue';
 import api from '@/plugins/axios';
 
 const authStore = useAuthStore();
@@ -209,11 +206,11 @@ const completedVisits = ref(0);
 const recentTests = ref([]);
 
 const today = computed(() => {
-  return new Date().toLocaleDateString('en-US', { 
-    weekday: 'long', 
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
+  return new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
   });
 });
 

@@ -28,6 +28,10 @@
             <v-tab value="transaction-types" prepend-icon="mdi-tag-multiple">
               Transaction Types
             </v-tab>
+            <v-tab value="announcements" prepend-icon="mdi-bullhorn">
+              Announcements
+            </v-tab>
+
           </v-tabs>
 
           <v-divider />
@@ -45,6 +49,10 @@
               <v-window-item value="transaction-types">
                 <TransactionTypesTab />
               </v-window-item>
+
+              <v-window-item value="announcements">
+                <AnnouncementsTab />
+              </v-window-item>
             </v-window>
           </v-card-text>
         </v-card>
@@ -59,12 +67,14 @@ import { useRoute, useRouter } from 'vue-router';
 import GeneralSettingsTab from '@/components/settings/GeneralSettingsTab.vue';
 import AppointmentSettingsTab from '@/components/settings/AppointmentSettingsTab.vue';
 import TransactionTypesTab from '@/components/settings/TransactionTypesTab.vue';
+import AnnouncementsTab from '@/components/settings/AnnouncementsTab.vue';
+
 
 const route = useRoute();
 const router = useRouter();
 
 // Sync tab with query param so tabs are bookmarkable
-const validTabs = ['general', 'appointments', 'transaction-types'];
+const validTabs = ['general', 'appointments', 'transaction-types', 'announcements'];
 const initialTab = validTabs.includes(route.query.tab) ? route.query.tab : 'general';
 const activeTab = ref(initialTab);
 

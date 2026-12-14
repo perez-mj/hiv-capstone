@@ -34,6 +34,8 @@ app.use('/api/encounters', require('./routes/encounters'));
 app.use('/api/blockchain', require('./routes/blockchain'));
 app.use('/api/kiosk', require('./routes/kiosk'));
 app.use('/api/locations', require('./routes/location'));
+app.use('/api/announcements', require('./routes/announcements'));
+app.use('/api/reminders', require('./routes/reminders'));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date() });
@@ -41,7 +43,9 @@ app.get('/health', (req, res) => {
 
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(500).json({ error: 'Something went wrong!' });
+  const status = err.statusCode || err.status || 500;
+  const message = err.message || 'Something went wrong!';
+  res.status(status).json({ error: message });
 });
 
 module.exports = app;

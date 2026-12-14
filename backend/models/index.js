@@ -36,6 +36,8 @@ db.Encounter = require('./Encounter')(sequelize);
 db.Appointment = require('./Appointment')(sequelize);
 db.Queue = require('./Queue')(sequelize);
 db.QueueEntry = require('./QueueEntry')(sequelize);
+db.Announcement = require('./Announcement')(sequelize);
+db.Reminder = require('./Reminder')(sequelize);
 
 db.Region = require('./Region')(sequelize);
 db.Province = require('./Province')(sequelize);
