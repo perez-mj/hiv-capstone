@@ -71,17 +71,21 @@ module.exports = (sequelize) => {
   });
 
   Appointment.associate = (models) => {
-    Appointment.belongsTo(models.Patient, { 
+    Appointment.belongsTo(models.Patient, {
       foreignKey: 'patient_id',
-      as: 'Patient' 
+      as: 'Patient'
     });
-    Appointment.belongsTo(models.TransactionType, { 
+    Appointment.belongsTo(models.TransactionType, {
       foreignKey: 'transaction_type_id',
-      as: 'TransactionType' 
+      as: 'TransactionType'
     });
-    Appointment.hasOne(models.QueueEntry, { 
+    Appointment.hasOne(models.QueueEntry, {
       foreignKey: 'appointment_id',
-      as: 'QueueEntry' 
+      as: 'QueueEntry'
+    });
+    Appointment.hasOne(models.AppointmentRiskPrediction, {
+      foreignKey: 'appointment_id',
+      as: 'RiskPrediction',
     });
   };
 

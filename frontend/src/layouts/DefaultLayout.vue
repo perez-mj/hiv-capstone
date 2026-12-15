@@ -275,11 +275,16 @@ const menuItems = computed(() => {
 
   // Common items for staff and admin
   if (isStaff.value || isAdmin.value) {
-    items.push(
-      { title: 'Patients', icon: 'mdi-account-multiple', to: '/patients' },
-      { title: 'Appointments', icon: 'mdi-calendar', to: '/appointments' },
-    )
-  }
+  items.push(
+    { title: 'Patients', icon: 'mdi-account-multiple', to: '/patients' },
+    { title: 'Appointments', icon: 'mdi-calendar', to: '/appointments' },
+    {
+      title: 'At-Risk Appointments',
+      icon: 'mdi-alert-circle-outline',
+      to: '/appointments/at-risk',
+    },
+  );
+}
 
   // Patient menu items
   if (authStore.userRole === 'patient') {

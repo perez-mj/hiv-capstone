@@ -34,6 +34,7 @@ db.Patient = require('./Patient')(sequelize);
 db.TransactionType = require('./TransactionType')(sequelize);
 db.Encounter = require('./Encounter')(sequelize);
 db.Appointment = require('./Appointment')(sequelize);
+db.AppointmentRiskPrediction = require('./AppointmentRiskPrediction')(sequelize);
 db.Queue = require('./Queue')(sequelize);
 db.QueueEntry = require('./QueueEntry')(sequelize);
 db.Announcement = require('./Announcement')(sequelize);

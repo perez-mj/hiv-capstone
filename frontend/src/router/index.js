@@ -108,6 +108,12 @@ const routes = [
         meta: { roles: ['staff', 'admin'] }
       },
       {
+        path: 'appointments/at-risk',
+        name: 'AppointmentAtRisk',
+        component: () => import('@/views/staff/appointments/AtRiskView.vue'),
+        meta: { roles: ['staff', 'admin'] }
+      },
+      {
         path: 'appointments/calendar',
         name: 'AppointmentCalendar',
         component: () => import('@/views/staff/appointments/CalendarView.vue'),

@@ -36,7 +36,10 @@ app.use('/api/kiosk', require('./routes/kiosk'));
 app.use('/api/locations', require('./routes/location'));
 app.use('/api/announcements', require('./routes/announcements'));
 app.use('/api/reminders', require('./routes/reminders'));
-
+app.use(
+  '/api/appointment-predictions',
+  require('./routes/appointmentPredictions')
+);
 app.get('/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date() });
 });
