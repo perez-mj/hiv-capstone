@@ -84,6 +84,27 @@
         </v-card-title>
 
         <v-card-text class="pa-6">
+          <!-- RA 10173 privacy notice — shown before the phone number is accepted -->
+          <v-alert
+            type="info"
+            variant="tonal"
+            class="mb-4"
+            border="start"
+            border-color="info"
+            icon="mdi-shield-lock-outline"
+            density="comfortable"
+          >
+            <div class="text-body-2">
+              <span class="font-weight-bold">Privacy Notice:</span>
+              {{ PRIVACY_NOTICE.en }}
+            </div>
+            <v-divider class="my-2" />
+            <div class="text-body-2">
+              <span class="font-weight-bold">Paunawa sa Privacy:</span>
+              {{ PRIVACY_NOTICE.fil }}
+            </div>
+          </v-alert>
+
           <v-form ref="appointmentForm" @submit.prevent="joinQueueWithAppointment">
             <div
               class="text-subtitle-2 font-weight-bold mb-2"
@@ -170,6 +191,27 @@
         </v-card-title>
 
         <v-card-text class="pa-6">
+          <!-- RA 10173 privacy notice — shown before the phone number is accepted -->
+          <v-alert
+            type="info"
+            variant="tonal"
+            class="mb-4"
+            border="start"
+            border-color="info"
+            icon="mdi-shield-lock-outline"
+            density="comfortable"
+          >
+            <div class="text-body-2">
+              <span class="font-weight-bold">Privacy Notice:</span>
+              {{ PRIVACY_NOTICE.en }}
+            </div>
+            <v-divider class="my-2" />
+            <div class="text-body-2">
+              <span class="font-weight-bold">Paunawa sa Privacy:</span>
+              {{ PRIVACY_NOTICE.fil }}
+            </div>
+          </v-alert>
+
           <v-form ref="walkinForm" @submit.prevent="processWalkin">
             <div
               class="text-subtitle-2 font-weight-bold mb-2"
@@ -553,6 +595,17 @@ const kioskStore = useKioskStore()
 // ============== CONFIG ==============
 const API_BASE_URL = import.meta.env.VITE_KIOSK_API_URL
 const SHUTDOWN_TOKEN = import.meta.env.VITE_SHUTDOWN_TOKEN
+
+// RA 10173 (Data Privacy Act) — kiosk collection notice.
+// Shown before the phone number is accepted so the patient knows what is
+// collected and why. Full registration + complete privacy notice happen
+// with staff when the patient is called.
+const PRIVACY_NOTICE = {
+  en:
+    'We collect your phone number only to manage your place in the queue and to notify you when it is your turn. Full patient registration and the complete privacy notice will be provided by staff when you are called.',
+  fil:
+    'Kinokolekta lamang namin ang iyong phone number upang ma-manage ang iyong puwesto sa pila at ma-notify ka kapag ikaw na ang tatawagin. Ang kompletong patient registration at full Privacy Notice ay ibibigay at ipapaliwanag ng aming staff kapag ikaw na ang tinawag.',
+}
 
 // ============== LOCAL STATE ==============
 const showAppointmentDialog = ref(false)

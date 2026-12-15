@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../models');
 const { Op } = require('sequelize');
+const { hmac } = require('../utils/crypto');
 const auth = require('../middleware/auth');
 const { roleCheck } = require('../middleware/roleCheck');
 
@@ -420,6 +421,206 @@ router.get('/dashboard/stats', async (req, res) => {
     });
   } catch (error) {
     console.error('Dashboard stats error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* CASES BY LOCATION                                                   */
+/* GET /admin/dashboard/cases-by-location                              */
+/*   ?level=region|province|city|barangay   (default: city)            */
+/*   &status=treatment|testing|all          (default: treatment)       */
+/*   &address=current|permanent             (default: current)         */
+/*   &limit=1..50                           (default: 15)              */
+/*                                                                     */
+/* "cases" default = patients whose status === 'treatment'             */
+/* (confirmed, in-care patients). Override with ?status=testing|all.   */
+/* ------------------------------------------------------------------ */
+router.get('/dashboard/cases-by-location', async (req, res) => {
+  try {
+    const level = String(req.query.level || 'city').toLowerCase();
+    const status = String(req.query.status || 'treatment').toLowerCase();
+    const address = req.query.address === 'permanent' ? 'permanent' : 'current';
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 15));
+
+    if (!['region', 'province', 'city', 'barangay'].includes(level)) {
+      return res.status(400).json({ error: 'Invalid level' });
+    }
+    if (!['treatment', 'testing', 'all'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+
+    const prefix = address === 'permanent' ? 'permanent_' : '';
+    const barangayCol = `${prefix}barangay_id`;
+    const cityCol = `${prefix}city_municipality_id`;
+    const provinceCol = `${prefix}province_id`;
+
+    // ---- 1. Fetch the patient rows we care about ----
+    const where = {};
+    if (status !== 'all') where.status_hash = hmac(status);
+
+    const patients = await db.Patient.findAll({
+      attributes: ['id', barangayCol, cityCol, provinceCol],
+      where,
+      raw: true,
+    });
+
+    if (!patients.length) {
+      return res.json({
+        level, status, address,
+        total_cases: 0, total_locations: 0, rows: [],
+      });
+    }
+
+    // ---- 2. Collect every location ID we may need ----
+    const barangayIds = new Set();
+    const cityIds = new Set();
+    const provinceIds = new Set();
+
+    for (const p of patients) {
+      if (p[barangayCol]) barangayIds.add(p[barangayCol]);
+      if (p[cityCol]) cityIds.add(p[cityCol]);
+      if (p[provinceCol]) provinceIds.add(p[provinceCol]);
+    }
+
+    // ---- 3. Fetch barangays → discover missing city IDs ----
+    const barangays = barangayIds.size
+      ? await db.Barangay.findAll({
+          where: { id: [...barangayIds] },
+          attributes: ['id', 'name', 'cityMunicipalityId'],
+          raw: true,
+        })
+      : [];
+    const barangayMap = new Map(barangays.map((b) => [b.id, b]));
+    for (const b of barangays) {
+      if (b.cityMunicipalityId) cityIds.add(b.cityMunicipalityId);
+    }
+
+    // ---- 4. Fetch cities → discover missing province IDs ----
+    const cities = cityIds.size
+      ? await db.CityMunicipality.findAll({
+          where: { id: [...cityIds] },
+          attributes: ['id', 'name', 'provinceId', 'regionId'],
+          raw: true,
+        })
+      : [];
+    const cityMap = new Map(cities.map((c) => [c.id, c]));
+    for (const c of cities) {
+      if (c.provinceId) provinceIds.add(c.provinceId);
+    }
+
+    // ---- 5. Fetch provinces → discover missing region IDs ----
+    const provinces = provinceIds.size
+      ? await db.Province.findAll({
+          where: { id: [...provinceIds] },
+          attributes: ['id', 'name', 'regionId'],
+          raw: true,
+        })
+      : [];
+    const provinceMap = new Map(provinces.map((p) => [p.id, p]));
+
+    // ---- 6. Fetch regions (only those referenced) ----
+    const regionIds = new Set();
+    for (const p of provinces) if (p.regionId) regionIds.add(p.regionId);
+    for (const c of cities) if (c.regionId) regionIds.add(c.regionId);
+
+    const regions = regionIds.size
+      ? await db.Region.findAll({
+          where: { id: [...regionIds] },
+          attributes: ['id', 'name'],
+          raw: true,
+        })
+      : [];
+    const regionMap = new Map(regions.map((r) => [r.id, r]));
+
+    // ---- 7. Roll up per patient to the requested level ----
+    const buckets = new Map();
+
+    const addBucket = (key, name, parentName) => {
+      if (!buckets.has(key)) {
+        buckets.set(key, {
+          location_id: key,
+          location_name: name,
+          parent_name: parentName || '',
+          count: 0,
+        });
+      }
+      buckets.get(key).count++;
+    };
+
+    for (const p of patients) {
+      // Resolve deepest known location IDs for this patient
+      const bId = p[barangayCol] || null;
+      const barangay = bId ? barangayMap.get(bId) : null;
+
+      const cId = p[cityCol] || barangay?.cityMunicipalityId || null;
+      const city = cId ? cityMap.get(cId) : null;
+
+      const pId = p[provinceCol] || city?.provinceId || null;
+      const province = pId ? provinceMap.get(pId) : null;
+
+      const rId = province?.regionId || city?.regionId || null;
+      const region = rId ? regionMap.get(rId) : null;
+
+      if (level === 'barangay') {
+        if (barangay) {
+          addBucket(`brgy:${barangay.id}`, barangay.name, city?.name || '');
+        } else {
+          addBucket('__unspecified__', 'Unspecified', '');
+        }
+      } else if (level === 'city') {
+        if (city) {
+          addBucket(
+            `city:${city.id}`,
+            city.name,
+            province?.name || region?.name || ''
+          );
+        } else {
+          addBucket('__unspecified__', 'Unspecified', '');
+        }
+      } else if (level === 'province') {
+        if (province) {
+          addBucket(
+            `prov:${province.id}`,
+            province.name,
+            region?.name || ''
+          );
+        } else if (region) {
+          // NCR / independent cities: no province, fall back to region name
+          addBucket(
+            `reg-as-prov:${region.id}`,
+            region.name,
+            'No province'
+          );
+        } else {
+          addBucket('__unspecified__', 'Unspecified', '');
+        }
+      } else if (level === 'region') {
+        if (region) {
+          addBucket(`reg:${region.id}`, region.name, '');
+        } else {
+          addBucket('__unspecified__', 'Unspecified', '');
+        }
+      }
+    }
+
+    // ---- 8. Sort, slice, and total ----
+    const allRows = [...buckets.values()].sort((a, b) => b.count - a.count);
+    const totalCases = allRows.reduce((s, r) => s + r.count, 0);
+    const rows = allRows.slice(0, limit);
+    const restCount = allRows.slice(limit).reduce((s, r) => s + r.count, 0);
+
+    res.json({
+      level,
+      status,
+      address,
+      total_cases: totalCases,
+      total_locations: allRows.length,
+      rest_count: restCount,
+      rows,
+    });
+  } catch (error) {
+    console.error('Cases by location error:', error);
     res.status(500).json({ error: error.message });
   }
 });
